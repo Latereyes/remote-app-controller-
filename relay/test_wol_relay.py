@@ -68,6 +68,23 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(self.sent, [("AA:BB:CC:DD:EE:FF", "255.255.255.255")])
 
+    def test_wake_also_tv(self):
+        cfg = dict(wol_relay.DEFAULTS, token=TOKEN, mac="AA:BB:CC:DD:EE:FF", tv_mac="11:22:33:44:55:66")
+        sent = []
+        handler = wol_relay.make_handler(cfg, wake=lambda mac, bc: sent.append(mac), probe=lambda h, p: True)
+        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            req = urllib.request.Request(f"http://127.0.0.1:{server.server_address[1]}/wake", method="POST", data=b"")
+            req.add_header("Authorization", f"Bearer {TOKEN}")
+            with urllib.request.urlopen(req) as r:
+                body = json.loads(r.read())
+        finally:
+            server.shutdown()
+            server.server_close()
+        self.assertEqual(sent, ["AA:BB:CC:DD:EE:FF", "11:22:33:44:55:66"])
+        self.assertEqual(body["tv"], "11:22:33:44:55:66")
+
     def test_status(self):
         self.assertEqual(self.call("/status"), (200, {"pcHost": "192.168.1.12", "agentReachable": True}))
 

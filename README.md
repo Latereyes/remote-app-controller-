@@ -123,7 +123,7 @@ Il pacchetto Wake-on-LAN è broadcast e non attraversa la VPN: lo manda il telef
    cd ~/remote-app-controller/relay && python wol_relay.py
    ```
    Il primo avvio crea `relay.json` e stampa il **token** per l'app. Ferma con Ctrl+C.
-3. In `relay.json` imposta `mac` (MAC della scheda di rete cablata del PC), `broadcast` (es. `192.168.1.255`) e `pc_host` (IP del PC in casa).
+3. In `relay.json` imposta `mac` (MAC della scheda di rete cablata del PC), `broadcast` (es. `192.168.1.255`) e `pc_host` (IP del PC in casa). Facoltativo `tv_mac` (MAC della TV, per la LG `F0:86:20:6D:E6:16`): la TV si accende insieme al PC, vedi [TV accesa per Moonlight](#tv-accesa-per-moonlight).
 4. Avvio automatico: `mkdir -p ~/.termux/boot && cp start-relay.sh ~/.termux/boot/`, poi riavvia il telefono.
 5. Nelle impostazioni Android togli Termux e Tailscale dall'ottimizzazione della batteria e tieni il telefono in carica.
 
@@ -142,6 +142,16 @@ All'accesso automatico (modalità Xbox) compare in alto una finestra con un coun
 Impostazioni in `boot/boot.json`: `seconds`, `serverApps`, `agentAlways` (se `true` l'agent parte a ogni accesso, così il PC si controlla anche in modalità Xbox), `schermoFisico` e `tastoSchermo` (vedi sotto).
 
 Con la TV spenta all'accesso non c'è nessuno schermo attivo e Sunshine non può trasmettere (Moonlight dà 503): il countdown lancia `boot/schermo-virtuale.ps1`, che in quel caso accende lo schermo virtuale (Virtual Display Driver, monitor `MTT1337`) con MultiMonitorTool e lo rende principale. Con la TV accesa non fa niente. Impostazioni in `boot.json`: `multiMonitorTool` (di base `C:\tools\MultiMonitorTool.exe`), `virtualDisplay`, `virtualDisplayHwId`.
+
+### TV accesa per Moonlight
+
+Lo schermo virtuale da solo non basta: con la LG spenta la scheda video non vede nessun monitor vero e Moonlight non si collega, mentre con la TV accesa (anche su un altro ingresso, senza scegliere l'HDMI del PC) lo stream parte (prova 2026-11-22). Durante lo stream Sunshine usa comunque lo schermo virtuale, quindi sulla TV non compare niente. `boot/accendi-tv.ps1` accende la TV con Wake-on-LAN se la scheda video non la vede collegata e aspetta fino a `tvWaitSeconds` (25) che compaia; se è già collegata esce subito. Parte:
+
+- **all'accensione**, dal countdown, prima di `schermo-virtuale.ps1` (`"tvAllAccensione": false` in `boot.json` per non farlo);
+- **prima di ogni stream**, come comando di preparazione di Sunshine: una volta sola, da PowerShell amministratore, `powershell -ExecutionPolicy Bypass -File C:\AI\remote-app-controller\boot\installa-tv-sunshine.ps1` (aggiunge la voce a `global_prep_cmd` in `sunshine.conf` con una copia di sicurezza e riavvia Sunshine; `-Uninstall` la toglie);
+- **dal relay**, insieme al PC, se in `relay.json` c'è `tv_mac`.
+
+In `boot.json`: `tvMac`, `tvBroadcast` (`192.168.1.255`), `tvWaitSeconds`. Sulla TV va attivato **Accendi tramite Wi-Fi** (o *Accensione con dispositivo mobile*, in *Impostazioni → Generale → Dispositivi*; il nome cambia con la versione di webOS). Prova a TV spenta: `powershell -ExecutionPolicy Bypass -File boot\accendi-tv.ps1`; le righe `[tv]` finiscono in `boot/boot.log`. Se la TV non risponde, l'alternativa senza TV è un dummy plug HDMI (emulatore EDID) nella scheda video.
 
 Conta come uso anche **Accendi per giocare** dall'app: l'agent (che parte all'accesso con `agentAlways`) scrive `boot/game.txt` e il countdown, se il file è più recente dell'ultima accensione, resta in modalità Xbox.
 

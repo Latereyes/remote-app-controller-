@@ -5,5 +5,9 @@
   "sunshineGraceSeconds": 45,
   "sunshineWaitMax": 120,
   "schermoFisico": true,
-  "tastoSchermo": "CTRL+ALT+S"
+  "tastoSchermo": "CTRL+ALT+S",
+  "tvMac": "F0:86:20:6D:E6:16",
+  "tvBroadcast": "192.168.1.255",
+  "tvWaitSeconds": 25,
+  "tvAllAccensione": true
 }

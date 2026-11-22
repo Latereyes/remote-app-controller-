@@ -22,6 +22,7 @@ DEFAULTS = {
     "port": 8765,
     "token": "",
     "mac": "",                      # MAC della scheda di rete del PC, es. "AA:BB:CC:DD:EE:FF"
+    "tv_mac": "",                   # facoltativo: MAC della TV, accesa insieme al PC (con la TV spenta Moonlight non parte)
     "broadcast": "255.255.255.255", # meglio l'indirizzo di broadcast della rete, es. "192.168.1.255"
     "pc_host": "",                  # IP del PC in casa (facoltativo, per /status)
     "agent_port": 7070,
@@ -126,7 +127,16 @@ def make_handler(cfg, wake=send_magic_packet, probe=tcp_open):
             except (ValueError, OSError) as e:
                 return self.send_json(500, {"error": f"invio non riuscito: {e}"})
             self.log_message("magic packet inviato a %s via %s", cfg["mac"], cfg["broadcast"])
-            self.send_json(200, {"ok": True, "sentTo": cfg["mac"]})
+            body = {"ok": True, "sentTo": cfg["mac"]}
+            if cfg.get("tv_mac"):
+                # La TV è un extra: se il pacchetto per la TV non parte, il PC si accende lo stesso
+                try:
+                    wake(cfg["tv_mac"], cfg["broadcast"])
+                    body["tv"] = cfg["tv_mac"]
+                    self.log_message("magic packet inviato alla TV %s", cfg["tv_mac"])
+                except (ValueError, OSError) as e:
+                    body["tvError"] = str(e)
+            self.send_json(200, body)
 
     return Handler
 

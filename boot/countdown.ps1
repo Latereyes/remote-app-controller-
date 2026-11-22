@@ -45,9 +45,15 @@ function Write-Log([string]$msg) {
 
 # Con la TV spenta serve lo schermo virtuale, sia per giocare con Moonlight sia in modalità server:
 # lo controllo a ogni accesso, in parallelo al countdown (prova sul PC 2026-11-08: senza schermi Moonlight dà 503)
+# Prima però provo ad accendere la TV via rete ("tvMac" in boot.json): con la LG spenta la GPU non ha
+# monitor veri e Moonlight non si collega nemmeno con lo schermo virtuale (prova 2026-11-22)
 $screenScript = Join-Path $here 'schermo-virtuale.ps1'
+$tvScript = Join-Path $here 'accendi-tv.ps1'
 if (-not $DryRun -and (Test-Path $screenScript)) {
-  Start-Process powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$screenScript`""
+  $steps = @()
+  if ($cfg.tvMac -and $cfg.tvAllAccensione -ne $false -and (Test-Path $tvScript)) { $steps += "& '$tvScript' | Out-Null" }
+  $steps += "& '$screenScript'"
+  Start-Process powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', "`"$($steps -join '; ')`""
 }
 
 # Il countdown può partire da più punti (accesso, avvio della modalità Xbox): una volta per accensione basta

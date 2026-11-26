@@ -231,15 +231,9 @@ try {
   }
 } catch {
   if ($Elenco) { Write-Output "Non riesco a leggere gli schermi: $($_.Exception.Message)"; exit 1 }
-  # Ultima strada: "Duplica" accende tutti gli schermi, quindi anche il monitor vero
-  Write-Log "Cambio diretto non riuscito ($($_.Exception.Message)): provo con Duplica"
-  if ($DryRun) { exit 1 }
-  try {
-    Start-Process -FilePath (Join-Path $env:WINDIR 'System32\DisplaySwitch.exe') -ArgumentList '/clone' -Wait
-    Write-Log 'Schermi in modalità Duplica: il monitor del PC mostra la stessa immagine dello schermo virtuale'
-    exit 0
-  } catch {
-    Write-Log "Non riuscito: $($_.Exception.Message)"
-    exit 1
-  }
+  # Niente "Duplica" come ripiego: la LG spenta in standby risulta collegata ma non si accende (errore 31),
+  # e Duplica tra schermo virtuale e scheda video lascia Windows senza schermi attivi, quindi Sunshine non
+  # trova l'encoder e Moonlight dà 503 (log del 2026-11-26 18:34). Se il cambio non riesce lascio tutto com'è.
+  Write-Log "Cambio non riuscito ($($_.Exception.Message)): la TV è spenta? Lascio gli schermi come sono"
+  exit 1
 }

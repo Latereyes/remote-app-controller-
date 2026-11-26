@@ -65,6 +65,16 @@ test('dummy plug: acceso solo a TV spenta', async () => {
   assert.equal(screenAction(info(describeDisplays([rows[0], rows[2]]))), null, 'TV spenta e dummy acceso: va bene così');
 });
 
+test('TV rimasta a 60 Hz: il controllo la riporta alla modalità migliore', async () => {
+  const { describeDisplays } = await import('../src/displays.js');
+  const row = (hz, res = '3840 X 2160') => ({ Name: '\\\\.\\DISPLAY1', Active: 'Yes', Primary: 'Yes', 'Short Monitor ID': 'GSMC0A0', 'Monitor Name': 'LG TV', Frequency: String(hz), Resolution: res });
+  assert.equal(screenAction(info(describeDisplays([row(60)]))), 'physical');
+  assert.equal(screenAction(info(describeDisplays([row(120)]))), null);
+  assert.equal(screenAction(info(describeDisplays([row(120, '1920 X 1080')]))), 'physical');
+  assert.equal(screenAction(info(describeDisplays([row(60)]), true)), null, 'durante lo stream decide Sunshine');
+  assert.equal(screenAction(info(describeDisplays([row(60)], { tvMode: { hz: 60 } }))), null, 'tvMode da boot.json');
+});
+
 test('spento da boot.json', async () => {
   const w = createScreenWatch({ displays: async () => info([vdd(true), tv(true)]), run: async () => assert.fail(), enabled: () => false });
   assert.equal(await w.check(), null);

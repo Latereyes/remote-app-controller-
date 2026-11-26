@@ -41,21 +41,30 @@ const yes = (v) => /^(yes|sì|si|true)$/i.test(v || '');
  * `stream` è sunshineStatus(): durante lo stream lo schermo di Moonlight è quello di output_name
  * (con ensure_only_display è anche l'unico attivo), altrimenti il principale.
  */
-export function describeDisplays(rows, { virtualDisplay = 'MTT1337', dummyDisplay = 'DP1080P60', stream = null } = {}) {
+export function describeDisplays(rows, { virtualDisplay = 'MTT1337', dummyDisplay = 'DP1080P60', tvMode = null, stream = null } = {}) {
+  // Modalità migliore della TV (boot.json "tvMode"): sotto, il controllo schermi la riporta lì
+  const best = { id: 'GSMC0A0', width: 3840, height: 2160, hz: 120, ...(tvMode || {}) };
   // Il dummy plug (DisplayPort) è un'uscita vera della scheda video che nessuno guarda:
   // a TV spenta deve essere acceso lui (con il solo schermo virtuale Sunshine non trova l'encoder)
   const has = (text, x) => !!x && text.toLowerCase().includes(String(x).toLowerCase());
   const list = rows.map((r) => {
     const text = [r['Monitor ID'], r['Monitor Name'], r['Monitor String'], r['Short Monitor ID']].join(' ');
+    const tv = has(text, best.id);
+    const hz = Number.parseInt(r.Frequency, 10) || null;
+    const resolution = r.Resolution || null;
     return {
+      tv,
+      // TV accesa sotto la modalità migliore (es. 60 Hz rimessi da Sunshine invece di 120)
+      belowBest: tv && yes(r.Active) && (!!hz && hz < Number(best.hz)
+        || !!resolution && resolution.replace(/\s/g, '').toLowerCase() !== `${best.width}x${best.height}`),
       name: r.Name || '',                                   // \\.\DISPLAY1
       monitor: r['Monitor Name'] || r['Monitor String'] || r['Monitor ID'] || r.Name || 'Schermo',
       monitorId: r['Monitor ID'] || null,
       active: yes(r.Active),
       primary: yes(r.Primary),
       disconnected: yes(r.Disconnected),
-      resolution: r.Resolution || null,
-      hz: Number.parseInt(r.Frequency, 10) || null,
+      resolution,
+      hz,
       virtual: has(text, virtualDisplay),
       dummy: has(text, dummyDisplay),
       moonlight: false,
@@ -90,7 +99,7 @@ export function createDisplays({ bootDir, exec = execFileP, platform = process.p
         fs.rmSync(csv, { force: true });
         await exec(tool, ['/scomma', csv], { timeout: 8000, windowsHide: true });
         const rows = parseCsv(fs.readFileSync(csv, 'utf8'));
-        value = { available: true, displays: describeDisplays(rows, { virtualDisplay: boot.virtualDisplay || 'MTT1337', dummyDisplay: boot.dummyDisplay ?? 'DP1080P60', stream }), stream };
+        value = { available: true, displays: describeDisplays(rows, { virtualDisplay: boot.virtualDisplay || 'MTT1337', dummyDisplay: boot.dummyDisplay ?? 'DP1080P60', tvMode: boot.tvMode, stream }), stream };
       } catch (e) {
         value = { available: false, reason: `MultiMonitorTool non risponde: ${e.message}`, displays: [], stream };
       } finally {

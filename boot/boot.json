@@ -10,5 +10,6 @@
   "tvBroadcast": "192.168.1.255",
   "tvWaitSeconds": 25,
   "tvAllAccensione": false,
-  "dummyDisplay": "DP1080P60"
+  "dummyDisplay": "DP1080P60",
+  "tvMode": { "id": "GSMC0A0", "width": 3840, "height": 2160, "hz": 120 }
 }

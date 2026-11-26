@@ -14,6 +14,8 @@ export function screenAction(info) {
   const active = info.displays.filter((d) => d.active);
   const tv = active.filter((d) => !d.virtual && !d.dummy);
   if (tv.length && active.some((d) => d.virtual || d.dummy)) return 'physical';
+  // TV principale sotto la sua modalità migliore (60 Hz rimessi da Sunshine invece di 4K 120 Hz) → schermo-pc.ps1 la sistema
+  if (tv.some((d) => d.primary && d.belowBest)) return 'physical';
   if (!active.some((d) => !d.virtual)) {
     if (info.displays.some((d) => !d.virtual)) return 'physical';
     // Nessuna uscita vera conosciuta: almeno lo schermo virtuale

@@ -204,6 +204,35 @@ public static class PhysicalScreen {
 }
 '@
 
+# Modalità migliore della TV (boot.json "tvMode", di base LG 4K 120 Hz): Sunshine a fine stream o all'avvio
+# può rimettere una modalità salvata da una sessione vecchia (60 Hz, 2026-11-26 21:25). Con MultiMonitorTool,
+# come C:\tools\cyberpunk_res.ps1. Solo con la TV accesa e principale, quindi mai durante lo streaming.
+function Set-TvBestMode {
+  $mode = @{ id = 'GSMC0A0'; width = 3840; height = 2160; hz = 120 }
+  $mmt = 'C:\tools\MultiMonitorTool.exe'
+  $cfgPath = Join-Path $here 'boot.json'
+  if (Test-Path $cfgPath) {
+    $cfg = Get-Content $cfgPath -Raw | ConvertFrom-Json
+    if ($cfg.tvMode) { $cfg.tvMode.psobject.Properties | ForEach-Object { $mode[$_.Name] = $_.Value } }
+    if ($cfg.multiMonitorTool) { $mmt = $cfg.multiMonitorTool }
+  }
+  if (-not (Test-Path $mmt)) { return }
+  $csv = Join-Path $env:TEMP "rac-tv-mode-$PID.csv"
+  try {
+    Start-Process -Wait -WindowStyle Hidden $mmt -ArgumentList "/scomma `"$csv`""
+    $tv = Import-Csv $csv | Where-Object { $_.'Short Monitor ID' -eq $mode.id -and $_.Active -eq 'Yes' -and $_.Primary -eq 'Yes' } | Select-Object -First 1
+    if (-not $tv) { return }
+    $res = "$($mode.width) X $($mode.height)"
+    if ([int]$tv.Frequency -ge [int]$mode.hz -and $tv.Resolution -eq $res) { return }
+    Start-Process -Wait -WindowStyle Hidden $mmt -ArgumentList "/SetMonitors `"Name=$($tv.Name) Primary=1 Width=$($mode.width) Height=$($mode.height) DisplayFrequency=$($mode.hz)`""
+    Write-Log ("TV a {0} {1} Hz: riportata a {2}x{3} {4} Hz" -f $tv.Resolution, $tv.Frequency, $mode.width, $mode.height, $mode.hz)
+  } catch {
+    Write-Log "Modalità della TV non cambiata: $($_.Exception.Message)"
+  } finally {
+    Remove-Item $csv -ErrorAction SilentlyContinue
+  }
+}
+
 function Show-Screens {
   foreach ($s in [PhysicalScreen]::List()) {
     Write-Output ("  {0}" -f $s)
@@ -234,9 +263,14 @@ try {
       Start-Sleep -Milliseconds 800
       Show-Screens
       Write-Log $what
+      if (-not $onDummy) { Set-TvBestMode }
       exit 0
     }
-    1 { Write-Output $(if ($onDummy) { 'Già a posto: TV spenta, acceso il dummy' } else { 'Già a posto: il monitor del PC è acceso e lo schermo virtuale è spento' }); exit 0 }
+    1 {
+      if (-not $onDummy -and -not $DryRun) { Set-TvBestMode }
+      Write-Output $(if ($onDummy) { 'Già a posto: TV spenta, acceso il dummy' } else { 'Già a posto: il monitor del PC è acceso e lo schermo virtuale è spento' })
+      exit 0
+    }
     2 {
       Show-Screens
       Write-Log 'Nessun monitor vero né dummy collegato: lascio tutto com''è'

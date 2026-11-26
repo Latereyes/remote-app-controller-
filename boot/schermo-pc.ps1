@@ -66,17 +66,19 @@ public static class PhysicalScreen {
   const uint SDC_TOPOLOGY_SUPPLIED = 0x10, SDC_USE_SUPPLIED = 0x20, SDC_VALIDATE = 0x40, SDC_APPLY = 0x80;
   const uint SDC_SAVE_TO_DATABASE = 0x200, SDC_ALLOW_CHANGES = 0x400;
 
-  // Schermi virtuali: scheda "finta" (enumerata da ROOT o SWD, non da PCI/USB) o nome noto;
-  // anche il dummy plug DisplayPort (DP1080P60, EDID TCT0270): monitor vero per la GPU, ma nessuno lo guarda
-  static readonly Regex VirtualName = new Regex("virtual|vdd|sudomaker|sudovda|parsec|iddsample|mtt1337|apollo|sunshine|dp1080p60|tct0270", RegexOptions.IgnoreCase);
+  // Schermi virtuali: scheda "finta" (enumerata da ROOT o SWD, non da PCI/USB) o nome noto
+  static readonly Regex VirtualName = new Regex("virtual|vdd|sudomaker|sudovda|parsec|iddsample|mtt1337|apollo|sunshine", RegexOptions.IgnoreCase);
   static readonly Regex VirtualAdapter = new Regex(@"^\\\\\?\\(ROOT|SWD)#", RegexOptions.IgnoreCase);
+  // Dummy plug DisplayPort (DP1080P60, EDID TCT0270): uscita vera della scheda video che nessuno guarda.
+  // Con la TV spenta va acceso lui: con il solo schermo virtuale acceso Sunshine non trova l'encoder (prova 2026-11-26)
+  static readonly Regex DummyName = new Regex("dp1080p60|tct0270", RegexOptions.IgnoreCase);
 
   public class Screen {
-    public string Name; public string Adapter; public bool Virtual; public bool Active; public bool Available;
+    public string Name; public string Adapter; public bool Virtual; public bool Dummy; public bool Active; public bool Available;
     public LUID AdapterId; public uint TargetId;
     public override string ToString() {
       return string.Format("{0} [{1}{2}{3}]", string.IsNullOrEmpty(Name) ? "(senza nome)" : Name,
-        Virtual ? "virtuale" : "vero", Active ? ", acceso" : ", spento", Available ? "" : ", non collegato");
+        Virtual ? "virtuale" : Dummy ? "dummy" : "vero", Active ? ", acceso" : ", spento", Available ? "" : ", non collegato");
     }
   }
 
@@ -140,6 +142,7 @@ public static class PhysicalScreen {
         s = new Screen {
           Name = tn.monitorFriendlyDeviceName, Adapter = adapter, AdapterId = t.adapterId, TargetId = t.id,
           Virtual = VirtualAdapter.IsMatch(adapter) || VirtualName.IsMatch((tn.monitorFriendlyDeviceName ?? "") + " " + (tn.monitorDevicePath ?? "")),
+          Dummy = DummyName.IsMatch((tn.monitorFriendlyDeviceName ?? "") + " " + (tn.monitorDevicePath ?? "")),
         };
         byKey[k] = s;
         list.Add(s);
@@ -151,13 +154,14 @@ public static class PhysicalScreen {
   }
 
   /**
-   * Accende tutti i monitor veri collegati e spegne quelli virtuali.
-   * 0 = cambiato, 1 = già a posto, 2 = nessun monitor vero collegato.
+   * Accende tutti i monitor veri collegati e spegne quelli virtuali e il dummy;
+   * con `dummy` accende solo il dummy (TV spenta) e spegne tutto il resto.
+   * 0 = cambiato, 1 = già a posto, 2 = nessun monitor (o dummy) collegato.
    */
-  public static int Fix(bool validateOnly) {
+  public static int Fix(bool validateOnly, bool dummy) {
     var screens = List();
     var isVirtual = new Dictionary<string, bool>();
-    foreach (var s in screens) isVirtual[Key(s.AdapterId, s.TargetId)] = s.Virtual;
+    foreach (var s in screens) isVirtual[Key(s.AdapterId, s.TargetId)] = s.Virtual || s.Dummy != dummy;
 
     var chosen = new List<PATH_INFO>();
     var usedSources = new HashSet<string>();
@@ -213,27 +217,38 @@ try {
     Show-Screens
     exit 0
   }
-  $code = [PhysicalScreen]::Fix([bool]$DryRun)
+  # Prima la TV; se non c'è o non si accende (LG spenta in standby: risulta collegata ma dà errore 31)
+  # solo il dummy, così la scheda video ha uno schermo acceso e Sunshine trova l'encoder.
+  # Niente "Duplica" come ripiego: lasciava Windows senza schermi attivi (log 2026-11-26 18:34).
+  $why = $null
+  try { $code = [PhysicalScreen]::Fix([bool]$DryRun, $false) } catch { $code = 2; $why = $_.Exception.Message }
+  $onDummy = $false
+  if ($code -eq 2) {
+    $onDummy = $true
+    try { $code = [PhysicalScreen]::Fix([bool]$DryRun, $true) } catch { $code = -1; $why = "$why / dummy: $($_.Exception.Message)" }
+  }
+  $what = if ($onDummy) { 'TV spenta: acceso solo il dummy, schermo virtuale spento' } else { 'Immagine riportata sul monitor del PC, schermo virtuale spento' }
   switch ($code) {
     0 {
-      if ($DryRun) { Write-Output 'Prova riuscita: la nuova configurazione è valida (non applicata)'; exit 0 }
+      if ($DryRun) { Write-Output "Prova riuscita (non applicata): $what"; exit 0 }
       Start-Sleep -Milliseconds 800
       Show-Screens
-      Write-Log 'Immagine riportata sul monitor del PC, schermo virtuale spento'
+      Write-Log $what
       exit 0
     }
-    1 { Write-Output 'Già a posto: il monitor del PC è acceso e lo schermo virtuale è spento'; exit 0 }
+    1 { Write-Output $(if ($onDummy) { 'Già a posto: TV spenta, acceso il dummy' } else { 'Già a posto: il monitor del PC è acceso e lo schermo virtuale è spento' }); exit 0 }
     2 {
       Show-Screens
-      Write-Log 'Nessun monitor vero collegato (o è spento): lascio tutto com''è'
+      Write-Log 'Nessun monitor vero né dummy collegato: lascio tutto com''è'
       exit 2
+    }
+    default {
+      Write-Log "Cambio non riuscito ($why): lascio gli schermi come sono"
+      exit 1
     }
   }
 } catch {
   if ($Elenco) { Write-Output "Non riesco a leggere gli schermi: $($_.Exception.Message)"; exit 1 }
-  # Niente "Duplica" come ripiego: la LG spenta in standby risulta collegata ma non si accende (errore 31),
-  # e Duplica tra schermo virtuale e scheda video lascia Windows senza schermi attivi, quindi Sunshine non
-  # trova l'encoder e Moonlight dà 503 (log del 2026-11-26 18:34). Se il cambio non riesce lascio tutto com'è.
-  Write-Log "Cambio non riuscito ($($_.Exception.Message)): la TV è spenta? Lascio gli schermi come sono"
+  Write-Log "Cambio non riuscito ($($_.Exception.Message)): lascio gli schermi come sono"
   exit 1
 }

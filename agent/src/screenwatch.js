@@ -2,8 +2,9 @@
  * Schermi giusti senza toccare niente, quando nessuno è collegato con Moonlight:
  * - TV accesa e schermo virtuale ancora acceso (TV spenta all'avvio, o stream finito male) → solo la TV
  *   (boot/schermo-pc.ps1): altrimenti lo schermo principale resta quello virtuale e la TV è nera;
- * - nessuno schermo acceso (TV spenta) → di nuovo lo schermo virtuale (boot/schermo-virtuale.ps1):
- *   senza uno schermo acceso Sunshine non trova l'encoder e Moonlight risponde 503.
+ * - nessuna uscita della scheda video accesa (TV spenta, solo schermo virtuale o niente) → schermo-pc.ps1
+ *   accende la TV o, se non si accende, il dummy plug: con il solo schermo virtuale Sunshine non trova
+ *   l'encoder e Moonlight risponde 503 (prove 2026-11-26).
  * Durante lo stream non fa niente: gli schermi li sceglie Sunshine.
  */
 
@@ -11,8 +12,13 @@
 export function screenAction(info) {
   if (!info?.available || info.stream?.streaming || !info.displays?.length) return null;
   const active = info.displays.filter((d) => d.active);
-  if (!active.length) return info.displays.some((d) => d.virtual) ? 'virtual' : null;
-  if (active.some((d) => d.virtual) && active.some((d) => !d.virtual)) return 'physical';
+  const tv = active.filter((d) => !d.virtual && !d.dummy);
+  if (tv.length && active.some((d) => d.virtual || d.dummy)) return 'physical';
+  if (!active.some((d) => !d.virtual)) {
+    if (info.displays.some((d) => !d.virtual)) return 'physical';
+    // Nessuna uscita vera conosciuta: almeno lo schermo virtuale
+    if (!active.length && info.displays.some((d) => d.virtual)) return 'virtual';
+  }
   return null;
 }
 

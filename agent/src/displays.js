@@ -42,9 +42,9 @@ const yes = (v) => /^(yes|sì|si|true)$/i.test(v || '');
  * (con ensure_only_display è anche l'unico attivo), altrimenti il principale.
  */
 export function describeDisplays(rows, { virtualDisplay = 'MTT1337', dummyDisplay = 'DP1080P60', stream = null } = {}) {
-  // Il dummy plug (DisplayPort) per la scheda video è un monitor vero, ma nessuno lo guarda:
-  // conta come schermo virtuale, così non resta acceso insieme alla TV
-  const fakes = [virtualDisplay, dummyDisplay].filter(Boolean).map((x) => String(x).toLowerCase());
+  // Il dummy plug (DisplayPort) è un'uscita vera della scheda video che nessuno guarda:
+  // a TV spenta deve essere acceso lui (con il solo schermo virtuale Sunshine non trova l'encoder)
+  const has = (text, x) => !!x && text.toLowerCase().includes(String(x).toLowerCase());
   const list = rows.map((r) => {
     const text = [r['Monitor ID'], r['Monitor Name'], r['Monitor String'], r['Short Monitor ID']].join(' ');
     return {
@@ -56,7 +56,8 @@ export function describeDisplays(rows, { virtualDisplay = 'MTT1337', dummyDispla
       disconnected: yes(r.Disconnected),
       resolution: r.Resolution || null,
       hz: Number.parseInt(r.Frequency, 10) || null,
-      virtual: fakes.some((f) => text.toLowerCase().includes(f)),
+      virtual: has(text, virtualDisplay),
+      dummy: has(text, dummyDisplay),
       moonlight: false,
     };
   });

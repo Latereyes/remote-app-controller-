@@ -9,5 +9,6 @@
   "tvMac": "F0:86:20:6D:E6:16",
   "tvBroadcast": "192.168.1.255",
   "tvWaitSeconds": 25,
-  "tvAllAccensione": true
+  "tvAllAccensione": false,
+  "dummyDisplay": "DP1080P60"
 }

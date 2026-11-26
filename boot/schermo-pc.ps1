@@ -66,8 +66,9 @@ public static class PhysicalScreen {
   const uint SDC_TOPOLOGY_SUPPLIED = 0x10, SDC_USE_SUPPLIED = 0x20, SDC_VALIDATE = 0x40, SDC_APPLY = 0x80;
   const uint SDC_SAVE_TO_DATABASE = 0x200, SDC_ALLOW_CHANGES = 0x400;
 
-  // Schermi virtuali: scheda "finta" (enumerata da ROOT o SWD, non da PCI/USB) o nome noto
-  static readonly Regex VirtualName = new Regex("virtual|vdd|sudomaker|sudovda|parsec|iddsample|mtt1337|apollo|sunshine", RegexOptions.IgnoreCase);
+  // Schermi virtuali: scheda "finta" (enumerata da ROOT o SWD, non da PCI/USB) o nome noto;
+  // anche il dummy plug DisplayPort (DP1080P60, EDID TCT0270): monitor vero per la GPU, ma nessuno lo guarda
+  static readonly Regex VirtualName = new Regex("virtual|vdd|sudomaker|sudovda|parsec|iddsample|mtt1337|apollo|sunshine|dp1080p60|tct0270", RegexOptions.IgnoreCase);
   static readonly Regex VirtualAdapter = new Regex(@"^\\\\\?\\(ROOT|SWD)#", RegexOptions.IgnoreCase);
 
   public class Screen {

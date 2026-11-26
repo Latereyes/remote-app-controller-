@@ -50,6 +50,18 @@ test('il controllo agisce solo se la situazione si ripete due volte, e si ferma 
   assert.deepEqual(ran, ['physical', 'virtual', 'virtual']);
 });
 
+test('il dummy plug conta come schermo virtuale', async () => {
+  const { describeDisplays } = await import('../src/displays.js');
+  const rows = [
+    { Name: '\\\\.\\DISPLAY1', Active: 'Yes', 'Monitor Name': 'DP1080P60', 'Monitor ID': 'MONITOR\\TCT0270\\x' },
+    { Name: '\\\\.\\DISPLAY2', Active: 'Yes', 'Monitor Name': 'LG TV', 'Monitor ID': 'MONITOR\\GSMC0A0\\x' },
+  ];
+  const displays = describeDisplays(rows);
+  assert.deepEqual(displays.map((d) => d.virtual), [true, false]);
+  assert.equal(screenAction(info(displays)), 'physical', 'TV accesa: spengo il dummy');
+  assert.equal(screenAction(info(describeDisplays(rows.slice(0, 1)))), null, 'solo il dummy: va bene così');
+});
+
 test('spento da boot.json', async () => {
   const w = createScreenWatch({ displays: async () => info([vdd(true), tv(true)]), run: async () => assert.fail(), enabled: () => false });
   assert.equal(await w.check(), null);

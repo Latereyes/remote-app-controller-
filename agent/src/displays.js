@@ -41,7 +41,10 @@ const yes = (v) => /^(yes|sì|si|true)$/i.test(v || '');
  * `stream` è sunshineStatus(): durante lo stream lo schermo di Moonlight è quello di output_name
  * (con ensure_only_display è anche l'unico attivo), altrimenti il principale.
  */
-export function describeDisplays(rows, { virtualDisplay = 'MTT1337', stream = null } = {}) {
+export function describeDisplays(rows, { virtualDisplay = 'MTT1337', dummyDisplay = 'DP1080P60', stream = null } = {}) {
+  // Il dummy plug (DisplayPort) per la scheda video è un monitor vero, ma nessuno lo guarda:
+  // conta come schermo virtuale, così non resta acceso insieme alla TV
+  const fakes = [virtualDisplay, dummyDisplay].filter(Boolean).map((x) => String(x).toLowerCase());
   const list = rows.map((r) => {
     const text = [r['Monitor ID'], r['Monitor Name'], r['Monitor String'], r['Short Monitor ID']].join(' ');
     return {
@@ -53,7 +56,7 @@ export function describeDisplays(rows, { virtualDisplay = 'MTT1337', stream = nu
       disconnected: yes(r.Disconnected),
       resolution: r.Resolution || null,
       hz: Number.parseInt(r.Frequency, 10) || null,
-      virtual: !!virtualDisplay && text.toLowerCase().includes(String(virtualDisplay).toLowerCase()),
+      virtual: fakes.some((f) => text.toLowerCase().includes(f)),
       moonlight: false,
     };
   });
@@ -86,7 +89,7 @@ export function createDisplays({ bootDir, exec = execFileP, platform = process.p
         fs.rmSync(csv, { force: true });
         await exec(tool, ['/scomma', csv], { timeout: 8000, windowsHide: true });
         const rows = parseCsv(fs.readFileSync(csv, 'utf8'));
-        value = { available: true, displays: describeDisplays(rows, { virtualDisplay: boot.virtualDisplay || 'MTT1337', stream }), stream };
+        value = { available: true, displays: describeDisplays(rows, { virtualDisplay: boot.virtualDisplay || 'MTT1337', dummyDisplay: boot.dummyDisplay ?? 'DP1080P60', stream }), stream };
       } catch (e) {
         value = { available: false, reason: `MultiMonitorTool non risponde: ${e.message}`, displays: [], stream };
       } finally {

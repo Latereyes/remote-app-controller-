@@ -28,6 +28,7 @@ val EngineAccent = Color(0xFF5B8DEF)
 // Le app hanno ognuna il suo colore, così si riconoscono a colpo d'occhio
 val AppColors = mapOf(
     "chatbz" to Color(0xFFEC6FA9),
+    "dreamz" to Color(0xFFB388FF),
     "localai" to Color(0xFF9ACD4C),
     "japonika" to Color(0xFFF2734B),
 )

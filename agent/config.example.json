@@ -58,6 +58,24 @@
       "kind": "app"
     },
     {
+      "id": "dreamz",
+      "name": "Dream Z",
+      "kind": "app",
+      "command": "node",
+      "args": [
+        "--disable-warning=ExperimentalWarning",
+        "dreamz\\server.js"
+      ],
+      "cwd": "%USERPROFILE%\\Documents\\NEW CHATBZ\\ChatBz2",
+      "health": "http://127.0.0.1:3200/",
+      "port": 3200,
+      "openUrl": "http://{host}:3200",
+      "requires": [
+        "ollama"
+      ],
+      "startTimeoutSec": 60
+    },
+    {
       "id": "localai",
       "name": "LocalAI",
       "command": "start.bat",

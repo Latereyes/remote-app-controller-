@@ -299,7 +299,7 @@ data class SshInfo(val installed: Boolean, val running: Boolean, val user: Strin
 }
 
 /** Claude sul PC (GET /api/claude). */
-data class ClaudeStatus(val running: Boolean, val startedAt: Long?, val name: String, val cwd: String, val approvals: Boolean, val pending: Int) {
+data class ClaudeStatus(val running: Boolean, val startedAt: Long?, val name: String, val cwd: String, val approvals: Boolean, val pending: Int, val mode: String = "app") {
     companion object {
         fun fromJson(text: String): ClaudeStatus {
             val o = JSONObject(text)
@@ -310,6 +310,7 @@ data class ClaudeStatus(val running: Boolean, val startedAt: Long?, val name: St
                 cwd = o.optString("cwd"),
                 approvals = o.optBoolean("approvals"),
                 pending = o.optInt("pending"),
+                mode = o.optString("mode", "code"),
             )
         }
     }

@@ -8,7 +8,7 @@ import { parseSunshineLog, parseSunshineConf, sunshineStatus } from '../src/suns
 import { parseGpuLine, FULL_FIELDS, BASE_FIELDS, throttleLabels, cpuPercent, parseRegValue, createGaming } from '../src/gaming.js';
 import { ApprovalQueue } from '../src/approvals.js';
 import { TerminalManager } from '../src/terminal.js';
-import { hookSettings, claudeArgs, createClaude } from '../src/claude.js';
+import { hookSettings, claudeArgs, createClaude, createClaudeApp, APP_PATH } from '../src/claude.js';
 import { describe as describeHook } from '../claude/permesso.js';
 import { inNets } from '../src/http.js';
 
@@ -155,6 +155,32 @@ test('Claude: impostazioni dell\'hook, comando, avvio e chiusura', async () => {
   assert.equal((await c.stop()).running, false);
   config.claude.cwd = path.join(dir, 'manca');
   await assert.rejects(() => c.start(), /inesistente/);
+});
+
+test('Claude, modalità app: apre l\'app desktop con l\'attività pianificata', async () => {
+  assert.ok(APP_PATH.test('C:\\Program Files\\WindowsApps\\Claude_18.35363.2.0_x64__pzs8sxrjxfjjc\\app\\Claude.exe'));
+  assert.ok(!APP_PATH.test('C:\\Users\\andre\\AppData\\Roaming\\npm\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe'));
+  let pids = [];
+  const opened = [];
+  const closed = [];
+  const config = { claude: { name: 'PC', cwd: 'C:\\AI', appTask: 'ApriClaude' } };
+  const c = createClaudeApp({
+    config, log: quiet,
+    appPids: async () => pids,
+    openApp: async (o) => { opened.push(o.task); pids = [42, 43]; },
+    closeApp: async (p) => { closed.push(...p); pids = []; },
+  });
+  assert.equal((await c.status()).running, false);
+  const st = await c.start('Andrea');
+  assert.deepEqual(opened, ['ApriClaude']);
+  assert.equal(st.running, true);
+  assert.equal(st.mode, 'app');
+  assert.equal((await c.start()).already, true);
+  assert.equal(opened.length, 1);
+  assert.equal((await c.stop()).running, false);
+  assert.deepEqual(closed, [42, 43]);
+  const bad = createClaudeApp({ config, log: quiet, appPids: async () => [], openApp: async () => { throw new Error('task assente'); } });
+  await assert.rejects(() => bad.start(), /ApriClaude/);
 });
 
 test('hook di Claude: descrizione della richiesta', () => {

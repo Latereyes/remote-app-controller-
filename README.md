@@ -72,7 +72,7 @@ Le rotte vogliono `Authorization: Bearer <token>`: il token di sessione dato da 
 | `GET /api/gaming` | per giocare: GPU dettagliata (`nvidia-smi`: carico, °C, watt, frequenze, ventole, VRAM, encoder, freni), CPU, RAM, gioco Steam aperto, stream di Moonlight |
 | `GET /api/ssh` | server SSH del PC (`boot/installa-ssh.ps1`): installato, acceso, utente e porta, per il tasto «Apri SSH» |
 | `POST /api/terminal` · `GET /api/terminal/:id?since=&wait=` · `POST …/input` · `DELETE` | 🔒 terminale PowerShell sul PC (si chiude dopo 15 min senza uso) |
-| `GET /api/claude` · `POST /api/claude/start` · `stop` | 🔒 Claude Code con il controllo remoto, in una finestra sul PC |
+| `GET /api/claude` · `POST /api/claude/start` · `stop` | 🔒 apre l'app desktop Claude sul PC (attività pianificata `claude.appTask`, di base `ApriClaude`); con `claude.mode: "code"` invece Claude Code con il controllo remoto in una finestra |
 | `GET /api/approvals` · `POST /api/approvals/:id/decide` | 🔒 richieste di permesso in attesa; `{ allow: true\|false }` |
 | `POST /api/approvals/ask` · `GET /api/approvals/:id/wait` | solo dal PC: le usano l'hook di Claude (`agent/claude/permesso.js`) e `agent/claude/chiedi-permesso.ps1` |
 

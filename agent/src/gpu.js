@@ -4,7 +4,9 @@ import { randomBytes } from 'node:crypto';
 /** Priorità delle richieste: più basso = prima. Si accettano anche i nomi. */
 export const PRIORITY = { high: 0, normal: 1, low: 2 };
 const parsePriority = (p) => (typeof p === 'number' ? Math.max(0, Math.min(2, Math.round(p))) : PRIORITY[p] ?? PRIORITY.normal);
-const WHO = new Set(['ollama', 'comfy', 'none']);
+// 'tts': sintesi vocale di Japonika (Qwen3-TTS, ~4 GB). Al passaggio si liberano sia Ollama sia ComfyUI;
+// il modello TTS lo scarica Japonika stessa quando restituisce il permesso.
+const WHO = new Set(['ollama', 'comfy', 'tts', 'none']);
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -21,7 +23,7 @@ class HttpError extends Error {
  * perde il permesso dopo `leaseMs` senza rinnovi; un biglietto che nessuno ricontrolla scade dopo `ticketMs`.
  */
 export class GpuArbiter extends EventEmitter {
-  owner = null;       // 'ollama' | 'comfy' | null (sconosciuto)
+  owner = null;       // 'ollama' | 'comfy' | 'tts' | null (sconosciuto)
   active = null;      // biglietto che ha la GPU
   #queue = [];
   #seq = 0;
@@ -51,7 +53,7 @@ export class GpuArbiter extends EventEmitter {
 
   /** Nuovo biglietto in coda. */
   request({ who = 'none', app = 'sconosciuta', label = '', priority } = {}) {
-    if (!WHO.has(who)) throw new HttpError(400, `"who" deve essere ollama, comfy o none (non ${JSON.stringify(who)})`);
+    if (!WHO.has(who)) throw new HttpError(400, `"who" deve essere ollama, comfy, tts o none (non ${JSON.stringify(who)})`);
     const now = this.#opts.now();
     const t = {
       id: randomBytes(9).toString('base64url'),
@@ -152,9 +154,9 @@ export class GpuArbiter extends EventEmitter {
         t.phase = 'switching';
         this.#emit();
         try {
-          // Libera la VRAM dall'altro: ComfyUI se tocca a Ollama, Ollama se tocca a ComfyUI
-          if (t.who === 'comfy') await this.#unload.ollama();
-          else await this.#unload.comfy();
+          // Libera la VRAM dagli altri: ComfyUI se tocca a Ollama, Ollama se tocca a ComfyUI, tutti e due per il TTS
+          if (t.who !== 'ollama') await this.#unload.ollama();
+          if (t.who !== 'comfy') await this.#unload.comfy();
         } catch (e) {
           this.#opts.log(`[gpu] passaggio a ${t.who}: ${e.message}`);
         }

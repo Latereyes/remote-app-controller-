@@ -63,7 +63,7 @@ Le rotte vogliono `Authorization: Bearer <token>`: il token di sessione dato da 
 | `GET /api/system` | PC, RAM, GPU (`nvidia-smi`) e modelli caricati in Ollama |
 | `GET /api/gpu` | arbitro della GPU: chi la sta usando (app, lavoro), cosa c'è in coda, motore caricato |
 | `POST /api/gpu/free` | al suo turno scarica i modelli di Ollama e libera la VRAM di ComfyUI |
-| `POST /api/gpu/acquire` | chiede la GPU: `{ who: "ollama"\|"comfy"\|"none", app, label, priority: "high"\|"normal"\|"low" }`, poi `{ ticket }` finché non risponde `granted` |
+| `POST /api/gpu/acquire` | chiede la GPU: `{ who: "ollama"\|"comfy"\|"tts"\|"none", app, label, priority: "high"\|"normal"\|"low" }`, poi `{ ticket }` finché non risponde `granted` |
 | `POST /api/gpu/leases/:id/renew` · `release` | rinnova (entro 60 s) o restituisce il permesso; `release` su un biglietto in coda vi rinuncia |
 | `POST /api/mode/game` | «per giocare»: scrive `boot/game.txt` (il countdown resta in modalità Xbox); se il PC è già in modalità server chiude le `serverApps` e passa a Xbox |
 | `POST /api/system/shutdown` · `restart` · `sleep` | alimentazione (parte dopo 1,5 s) |

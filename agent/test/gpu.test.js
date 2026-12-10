@@ -99,3 +99,29 @@ test('who non valido', () => {
   const { gpu } = arbiter();
   assert.throws(() => gpu.request({ who: 'stable-diffusion' }), /who/);
 });
+
+test('tts (Japonika): al passaggio si liberano Ollama e ComfyUI; poi il tutor riprende Ollama', async () => {
+  const { gpu, unloads } = arbiter();
+  const a = gpu.request({ who: 'ollama', app: 'japonika', label: 'Tutor', priority: 'high' });
+  assert.equal(await grant(gpu, a), 'granted');
+  gpu.release(a);
+  unloads.length = 0;
+
+  const t = gpu.request({ who: 'tts', app: 'japonika', label: 'Audio storia', priority: 'low' });
+  assert.equal(await grant(gpu, t), 'granted');
+  assert.deepEqual(unloads, ['ollama', 'comfy']);
+  assert.equal(gpu.owner, 'tts');
+
+  // il tutor chiede Ollama mentre il TTS lavora: aspetta che il pezzo di audio finisca (niente interruzioni)
+  const b = gpu.request({ who: 'ollama', app: 'japonika', label: 'Tutor', priority: 'high' });
+  assert.equal((await gpu.wait(b, 10)).status, 'waiting');
+  gpu.release(t);
+  assert.equal(await grant(gpu, b), 'granted');
+  assert.equal(gpu.owner, 'ollama');
+  gpu.release(b);
+});
+
+test('"who" sconosciuto: errore che elenca anche tts', () => {
+  const { gpu } = arbiter();
+  assert.throws(() => gpu.request({ who: 'whisper' }), /ollama, comfy, tts o none/);
+});

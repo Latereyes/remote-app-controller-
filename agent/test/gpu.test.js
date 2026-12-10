@@ -100,7 +100,7 @@ test('who non valido', () => {
   assert.throws(() => gpu.request({ who: 'stable-diffusion' }), /who/);
 });
 
-test('tts (Japonika): al passaggio si liberano Ollama e ComfyUI; poi il tutor riprende Ollama', async () => {
+test('tts senza VRAM nota: si libera ComfyUI e anche Ollama; poi il tutor riprende Ollama', async () => {
   const { gpu, unloads } = arbiter();
   const a = gpu.request({ who: 'ollama', app: 'japonika', label: 'Tutor', priority: 'high' });
   assert.equal(await grant(gpu, a), 'granted');
@@ -109,7 +109,7 @@ test('tts (Japonika): al passaggio si liberano Ollama e ComfyUI; poi il tutor ri
 
   const t = gpu.request({ who: 'tts', app: 'japonika', label: 'Audio storia', priority: 'low' });
   assert.equal(await grant(gpu, t), 'granted');
-  assert.deepEqual(unloads, ['ollama', 'comfy']);
+  assert.deepEqual(unloads, ['ollama']);   // ComfyUI era già vuoto (prima c'era Ollama)
   assert.equal(gpu.owner, 'tts');
 
   // il tutor chiede Ollama mentre il TTS lavora: aspetta che il pezzo di audio finisca (niente interruzioni)
@@ -140,4 +140,71 @@ test('motore della voce: spento, in uso da chi ha il permesso "tts", poi di nuov
   assert.equal(gpu.voiceEngine().detail, 'in uso da dreamz · Voce di Sara');
   gpu.release(t);
   assert.equal(gpu.voiceEngine().state, 'stopped');
+});
+
+function withVoice(freeMiB) {
+  const unloads = [];
+  let free = freeMiB;
+  const gpu = new GpuArbiter({
+    unload: { ollama: async () => unloads.push('ollama'), comfy: async () => unloads.push('comfy') },
+    unloadVoice: async (url) => unloads.push(`voce ${url}`),
+    freeVramMiB: async () => free, log: () => {},
+  });
+  return { gpu, unloads, setFree: (n) => { free = n; } };
+}
+const turn = async (gpu, req) => { const id = gpu.request(req); assert.equal(await grant(gpu, id), 'granted'); gpu.release(id); };
+const J = 'http://127.0.0.1:8765/api/voce/scarica';
+
+test('voce e Gemma convivono se la VRAM basta: nessuno si ricarica fra tutor e audio', async () => {
+  const { gpu, unloads } = withVoice(7000);
+  await turn(gpu, { who: 'ollama', app: 'japonika', label: 'Tutor', priority: 'high' });
+  unloads.length = 0;
+  await turn(gpu, { who: 'tts', app: 'japonika', label: 'Audio', priority: 'low', unloadUrl: J });
+  assert.deepEqual(unloads, []);          // Gemma resta: 7 GB liberi bastano, ComfyUI era già vuoto
+  assert.equal(gpu.voice.app, 'japonika');
+  assert.equal(gpu.voiceEngine().state, 'running');
+  await turn(gpu, { who: 'ollama', app: 'japonika', label: 'Tutor', priority: 'high' });
+  await turn(gpu, { who: 'tts', app: 'japonika', label: 'Audio', unloadUrl: J });
+  assert.deepEqual(unloads, []);   // voce e Gemma restano tutte e due in memoria
+  assert.equal(gpu.voice.app, 'japonika');
+});
+
+test('poca VRAM per la voce: si scarica Ollama come prima', async () => {
+  const { gpu, unloads } = withVoice(3000);
+  await turn(gpu, { who: 'ollama', app: 'localai' });
+  unloads.length = 0;
+  await turn(gpu, { who: 'tts', app: 'dreamz', unloadUrl: J });
+  assert.deepEqual(unloads, ['ollama']);
+});
+
+test('la voce in memoria si scarica per ComfyUI, per LocalAI e se parla un\'altra app', async () => {
+  const { gpu, unloads } = withVoice(8000);
+  await turn(gpu, { who: 'tts', app: 'japonika', unloadUrl: J });
+  unloads.length = 0;
+  await turn(gpu, { who: 'ollama', app: 'dreamz' });
+  assert.deepEqual(unloads, []);            // Dreamz (16k) sta accanto alla voce
+  await turn(gpu, { who: 'ollama', app: 'localai' });
+  assert.deepEqual(unloads, [`voce ${J}`]);   // LocalAI (131k) vuole tutta la VRAM
+  assert.equal(gpu.voice, null);
+
+  await turn(gpu, { who: 'tts', app: 'japonika', unloadUrl: J });
+  unloads.length = 0;
+  await turn(gpu, { who: 'tts', app: 'dreamz', unloadUrl: 'http://localhost:3200/voce/scarica' });
+  assert.deepEqual(unloads, [`voce ${J}`]);         // due modelli della voce no
+  assert.equal(gpu.voice.app, 'dreamz');
+  unloads.length = 0;
+  await turn(gpu, { who: 'comfy', app: 'chatbz' });
+  assert.deepEqual(unloads, ['voce http://localhost:3200/voce/scarica', 'ollama']);
+  assert.equal(gpu.voiceEngine().state, 'stopped');
+});
+
+test('voce senza unloadUrl: l\'app la scarica da sola, niente da ricordare; unloadUrl solo locale', async () => {
+  const { gpu } = withVoice(8000);
+  await turn(gpu, { who: 'tts', app: 'japonika' });
+  assert.equal(gpu.voice, null);
+  assert.throws(() => gpu.request({ who: 'tts', unloadUrl: 'http://192.168.1.5/x' }), /indirizzo http del PC/);
+  assert.throws(() => gpu.request({ who: 'ollama', unloadUrl: J }), /solo con who "tts"/);
+  await turn(gpu, { who: 'tts', app: 'japonika', unloadUrl: J });
+  gpu.voiceUnloaded('japonika');
+  assert.equal(gpu.voice, null);
 });

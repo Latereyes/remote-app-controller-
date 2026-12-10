@@ -145,11 +145,13 @@ export function createServer({ config, apps, system, gpu, users, getMode = () =>
     ['POST', /^\/api\/gpu\/free$/, () => gpu.free(), { local: true }],
     ['POST', /^\/api\/gpu\/acquire$/, async (m, url, req) => {
       const b = await readJson(req);
-      const id = b.ticket || gpu.request({ who: b.who, app: b.app, label: b.label, priority: b.priority });
+      const id = b.ticket || gpu.request({ who: b.who, app: b.app, label: b.label, priority: b.priority, unloadUrl: b.unloadUrl });
       return gpu.wait(id, Math.min(Number(b.waitMs ?? 20000), 25000));
     }, { local: true }],
     ['POST', /^\/api\/gpu\/leases\/([A-Za-z0-9_-]+)\/renew$/, (m) => gpu.renew(m[1]), { local: true }],
     ['POST', /^\/api\/gpu\/leases\/([A-Za-z0-9_-]+)\/release$/, (m) => gpu.release(m[1]), { local: true }],
+    // L'app della voce l'ha scaricata da sola (dopo un po' che non la usava)
+    ['POST', /^\/api\/gpu\/voice\/unloaded$/, async (m, url, req) => gpu.voiceUnloaded((await readJson(req)).app), { local: true }],
     ['POST', /^\/api\/system\/display$/, () => { log('[schermo] riporto l\'immagine sul monitor del PC'); return system.display(); }],
     ['POST', /^\/api\/system\/(shutdown|restart|sleep)$/, (m) => { log(`[power] ${m[1]} richiesto`); return system.power(m[1]); }],
     ['GET', /^\/api\/users$/, () => users.list()],

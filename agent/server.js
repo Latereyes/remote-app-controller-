@@ -48,7 +48,14 @@ const system = createSystem(config);
 // Modalità scelta dal countdown all'accensione (boot/mode.txt): "server", "xbox" o null
 const mode = createModeControl({ bootDir: path.join(root, '..', 'boot'), apps });
 // Arbitro della GPU per ChatBz, LocalAI e l'app Android: un lavoro alla volta, l'altro motore scaricato
-const gpu = new GpuArbiter({ unload: { ollama: () => system.unloadOllama(), comfy: () => system.freeComfy() } });
+const gpu = new GpuArbiter({
+  unload: { ollama: () => system.unloadOllama(), comfy: () => system.freeComfy() },
+  // VRAM libera per decidere se la voce può stare accanto a Gemma
+  freeVramMiB: async () => { const g = (await system.gpu())?.[0]; return g?.memTotalMiB != null && g?.memUsedMiB != null ? g.memTotalMiB - g.memUsedMiB : null; },
+  // Facoltativi in config.json: "gpu": { "ttsNeedMiB": 4608, "voiceExclusive": ["localai"] }
+  ...(config.gpu?.ttsNeedMiB ? { ttsNeedMiB: config.gpu.ttsNeedMiB } : {}),
+  ...(Array.isArray(config.gpu?.voiceExclusive) ? { voiceExclusive: config.gpu.voiceExclusive } : {}),
+});
 setInterval(() => gpu.sweep(), 5000).unref();
 let lastGpuLog = null;
 gpu.on('state', (s) => {

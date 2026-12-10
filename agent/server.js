@@ -52,8 +52,12 @@ const gpu = new GpuArbiter({
   unload: { ollama: () => system.unloadOllama(), comfy: () => system.freeComfy() },
   // VRAM libera per decidere se la voce può stare accanto a Gemma
   freeVramMiB: async () => { const g = (await system.gpu())?.[0]; return g?.memTotalMiB != null && g?.memUsedMiB != null ? g.memTotalMiB - g.memUsedMiB : null; },
-  // Facoltativi in config.json: "gpu": { "ttsNeedMiB": 4608, "voiceExclusive": ["localai"] }
+  // VRAM dei modelli di Ollama (/api/ps): decide se Gemma resta accanto alla voce. Ollama spento → 0, niente da scaricare
+  ollamaVramMiB: async () => { const m = await system.ollamaLoaded(); return m ? m.reduce((n, x) => n + x.sizeVramMiB, 0) : 0; },
+  // Facoltativi in config.json: "gpu": { "ttsNeedMiB": 4608, "ttsReserveMiB": 5120, "vramUsableMiB": 15974, "voiceExclusive": ["localai"] }
   ...(config.gpu?.ttsNeedMiB ? { ttsNeedMiB: config.gpu.ttsNeedMiB } : {}),
+  ...(config.gpu?.ttsReserveMiB ? { ttsReserveMiB: config.gpu.ttsReserveMiB } : {}),
+  ...(config.gpu?.vramUsableMiB ? { vramUsableMiB: config.gpu.vramUsableMiB } : {}),
   ...(Array.isArray(config.gpu?.voiceExclusive) ? { voiceExclusive: config.gpu.voiceExclusive } : {}),
 });
 setInterval(() => gpu.sweep(), 5000).unref();

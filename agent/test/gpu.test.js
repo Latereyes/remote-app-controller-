@@ -208,3 +208,31 @@ test('voce senza unloadUrl: l\'app la scarica da sola, niente da ricordare; unlo
   gpu.voiceUnloaded('japonika');
   assert.equal(gpu.voice, null);
 });
+
+test('voce: Ollama resta se i suoi modelli + 5 GB stanno in 15,6 GB (Gemma 12B sì, Gemma 26B no)', async () => {
+  const unloads = [];
+  let ollama = 7680;   // Gemma 12B a 24k: 7,5 GB
+  const gpu = new GpuArbiter({
+    unload: { ollama: async () => unloads.push('ollama'), comfy: async () => unloads.push('comfy') },
+    unloadVoice: async (url) => unloads.push(`voce ${url}`),
+    freeVramMiB: async () => 500,          // con la regola di Ollama la VRAM libera non conta più
+    ollamaVramMiB: async () => ollama, log: () => {},
+  });
+  await turn(gpu, { who: 'tts', app: 'japonika', unloadUrl: J });   // la voce di Japonika è in memoria
+  await turn(gpu, { who: 'ollama', app: 'chatbz' });
+  unloads.length = 0;
+  await turn(gpu, { who: 'tts', app: 'chatbz', unloadUrl: 'http://127.0.0.1:3100/voce/scarica' });
+  assert.deepEqual(unloads, [`voce ${J}`]);   // si libera la voce di Japonika, Gemma 12B resta
+
+  await turn(gpu, { who: 'ollama', app: 'dreamz' });
+  ollama = 14336;   // Gemma 26B / Qwen 27B: ~14 GB
+  unloads.length = 0;
+  await turn(gpu, { who: 'tts', app: 'dreamz', unloadUrl: 'http://127.0.0.1:3200/voce/scarica' });
+  assert.deepEqual(unloads, ['voce http://127.0.0.1:3100/voce/scarica', 'ollama']);
+
+  ollama = 0;   // Ollama spento: niente da scaricare
+  await turn(gpu, { who: 'ollama', app: 'chatbz' });
+  unloads.length = 0;
+  await turn(gpu, { who: 'tts', app: 'dreamz', unloadUrl: 'http://127.0.0.1:3200/voce/scarica' });
+  assert.deepEqual(unloads, []);
+});

@@ -16,6 +16,10 @@ data class AppStatus(
     val lastError: String?,
     /** «engine» per i motori AI (Ollama, ComfyUI), «app» per il resto (ChatBz, LocalAI, Japonika...). */
     val kind: String = "app",
+    /** Motore senza programma da avviare (la voce: il modello lo caricano Japonika o Dreamz). Niente Avvia/Ferma. */
+    val virtual: Boolean = false,
+    /** Riga di stato scritta dall'agent (per la voce: chi la sta usando). */
+    val detail: String? = null,
 ) {
     val isRunning get() = state == "running"
     val isBusy get() = state == "starting" || state == "stopping"
@@ -33,6 +37,8 @@ data class AppStatus(
             lastError = o.optStringOrNull("lastError"),
             // Agent vecchio senza «kind»: Ollama e ComfyUI sono comunque motori
             kind = o.optStringOrNull("kind") ?: if (o.getString("id") in setOf("ollama", "comfy")) "engine" else "app",
+            virtual = o.optBoolean("virtual", false),
+            detail = o.optStringOrNull("detail"),
         )
 
         fun listFromJson(text: String): List<AppStatus> {

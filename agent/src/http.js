@@ -94,7 +94,9 @@ export function createServer({ config, apps, system, gpu, users, getMode = () =>
     ['POST', /^\/api\/auth\/logout$/, (m, url, req, who) => (who.token ? users.logout(who.token) : { ok: true }), user],
     ['GET', /^\/api\/apps$/, async (m, url, req, who) => {
       const list = await apps.list();
-      return who.role === 'admin' ? list : list.filter((a) => allowed(who, a.id)).map(userApp);
+      // L'amministratore vede anche il motore della voce (chi lo sta usando), che non si avvia da qui
+      return who.role === 'admin' ? [...list, ...(gpu?.voiceEngine ? [gpu.voiceEngine()] : [])]
+        : list.filter((a) => allowed(who, a.id)).map(userApp);
     }, user],
     ['GET', /^\/api\/apps\/([a-z0-9-]+)$/, async (m, url, req, who) => {
       const a = await apps.status(appFor(who, m[1]));

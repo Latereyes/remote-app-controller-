@@ -46,6 +46,24 @@ export class GpuArbiter extends EventEmitter {
     return { owner: this.owner, active: this.#view(this.active), queue: this.#queue.map((t) => this.#view(t)) };
   }
 
+  /**
+   * Il motore della voce come scheda fra i motori AI dell'app Android. Non è un programma da avviare:
+   * il modello TTS lo caricano Japonika o Dreamz quando hanno il permesso "tts" e lo scaricano quando lo restituiscono.
+   */
+  voiceEngine() {
+    const a = this.active?.who === 'tts' ? this.active : null;
+    const waiting = this.#queue.filter((t) => t.who === 'tts');
+    let state = 'stopped';
+    let detail = 'non in memoria: la caricano Japonika o Dreamz quando serve';
+    if (a?.phase === 'granted') { state = 'running'; detail = `in uso da ${a.app}${a.label ? ` · ${a.label}` : ''}`; }
+    else if (a) { state = 'starting'; detail = `si libera la GPU per ${a.app}`; }
+    else if (waiting.length) detail = `${waiting[0].app} aspetta la GPU`;
+    return {
+      id: 'voce', name: 'Voce (TTS)', kind: 'engine', virtual: true, state, detail,
+      managed: false, pid: null, port: null, openUrl: null, requires: [], startedAt: null, exitCode: null, lastError: null,
+    };
+  }
+
   /** La GPU è libera e nessuno aspetta (le app la usano per i lavori in sottofondo). */
   idle() { return !this.active && !this.#queue.length; }
 

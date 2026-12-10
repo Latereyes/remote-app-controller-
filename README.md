@@ -55,7 +55,7 @@ Le rotte vogliono `Authorization: Bearer <token>`: il token di sessione dato da 
 | `GET /api/me` 👤 | `{ name, role, apps, relay }` |
 | `GET /api/users` · `POST /api/users` | elenco; nuovo utente `{ name, password, apps: ["chatbz", ...] }` |
 | `POST /api/users/:nome` · `DELETE` | cambia `apps` e/o `password`; elimina |
-| `GET /api/apps` 👤 | stato di tutte le app: `stopped`, `starting`, `running`, `stopping` |
+| `GET /api/apps` 👤 | stato di tutte le app: `stopped`, `starting`, `running`, `stopping`; per l'amministratore in fondo c'è anche il motore della voce (`id: "voce"`, `virtual: true`, `detail`: chi la usa), che non si avvia né si ferma |
 | `GET /api/apps/:id` 👤 | stato di un'app |
 | `POST /api/apps/:id/start` 👤 | avvio in background (risponde subito); con `?wait=1` aspetta che sia pronta |
 | `POST /api/apps/:id/stop` | chiusura gentile, poi forzata |

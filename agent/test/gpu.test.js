@@ -125,3 +125,19 @@ test('"who" sconosciuto: errore che elenca anche tts', () => {
   const { gpu } = arbiter();
   assert.throws(() => gpu.request({ who: 'whisper' }), /ollama, comfy, tts o none/);
 });
+
+test('motore della voce: spento, in uso da chi ha il permesso "tts", poi di nuovo spento', async () => {
+  const { gpu } = arbiter();
+  assert.equal(gpu.voiceEngine().state, 'stopped');
+  assert.equal(gpu.voiceEngine().kind, 'engine');
+  const o = gpu.request({ who: 'ollama', app: 'japonika', label: 'Tutor' });
+  await grant(gpu, o);
+  const t = gpu.request({ who: 'tts', app: 'dreamz', label: 'Voce di Sara', priority: 'low' });
+  assert.match(gpu.voiceEngine().detail, /dreamz aspetta/);
+  gpu.release(o);
+  assert.equal(await grant(gpu, t), 'granted');
+  assert.equal(gpu.voiceEngine().state, 'running');
+  assert.equal(gpu.voiceEngine().detail, 'in uso da dreamz · Voce di Sara');
+  gpu.release(t);
+  assert.equal(gpu.voiceEngine().state, 'stopped');
+});

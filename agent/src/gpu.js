@@ -4,8 +4,8 @@ import { randomBytes } from 'node:crypto';
 /** Priorità delle richieste: più basso = prima. Si accettano anche i nomi. */
 export const PRIORITY = { high: 0, normal: 1, low: 2 };
 const parsePriority = (p) => (typeof p === 'number' ? Math.max(0, Math.min(2, Math.round(p))) : PRIORITY[p] ?? PRIORITY.normal);
-// 'tts': sintesi vocale di Japonika (Qwen3-TTS, ~4 GB). Al passaggio si liberano sia Ollama sia ComfyUI;
-// il modello TTS lo scarica Japonika stessa quando restituisce il permesso.
+// 'tts': sintesi vocale (Japonika e Dreamz, es. Qwen3-TTS ~4 GB). Al passaggio si liberano sia Ollama sia ComfyUI;
+// il modello TTS lo scarica l'app stessa quando restituisce il permesso.
 const WHO = new Set(['ollama', 'comfy', 'tts', 'none']);
 
 class HttpError extends Error {

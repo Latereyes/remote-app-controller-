@@ -394,7 +394,7 @@ private fun AppCard(app: AppStatus, agentUrl: String, busy: Boolean, vm: MainVie
         if (app.requires.isNotEmpty() && !app.isRunning) {
             Text("Avvia anche: ${app.requires.joinToString()}", style = MaterialTheme.typography.bodySmall)
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!app.virtual) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
                 busy || app.isBusy -> Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -458,7 +458,7 @@ private fun AppShell(app: AppStatus, content: @Composable () -> Unit) {
     }
 }
 
-private fun stateLabel(app: AppStatus) = when (app.state) {
+private fun stateLabel(app: AppStatus) = if (app.virtual && app.detail != null) app.detail else when (app.state) {
     "running" -> if (app.managed) "attiva" else "attiva (avviata fuori dall'agent)"
     "starting" -> "in avvio…"
     "stopping" -> "in chiusura…"

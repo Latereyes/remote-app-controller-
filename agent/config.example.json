@@ -129,6 +129,8 @@
   },
   "claude": {
     "enabled": true,
+    "mode": "app",
+    "appTask": "ApriClaude",
     "command": "claude",
     "cwd": "C:\\AI",
     "name": "PC di casa",

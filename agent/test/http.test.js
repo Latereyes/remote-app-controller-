@@ -53,7 +53,7 @@ test('health è pubblico, il resto vuole il token', async () => {
   assert.equal((await call('/api/apps', { auth: 'sbagliato' })).status, 401);
   const res = await call('/api/apps');
   assert.equal(res.status, 200);
-  assert.deepEqual((await res.json()).map((a) => a.id), ['demo', 'chatbz']);
+  assert.deepEqual((await res.json()).map((a) => a.id), ['demo', 'chatbz', 'voce']);
 });
 
 test('rotte delle app, del sistema e dell\'alimentazione', async () => {

@@ -4,7 +4,10 @@ import { randomBytes } from 'node:crypto';
 /** Priorità delle richieste: più basso = prima. Si accettano anche i nomi. */
 export const PRIORITY = { high: 0, normal: 1, low: 2 };
 const parsePriority = (p) => (typeof p === 'number' ? Math.max(0, Math.min(2, Math.round(p))) : PRIORITY[p] ?? PRIORITY.normal);
-const WHO = new Set(['ollama', 'comfy', 'none']);
+// 'tts': sintesi vocale (Japonika e Dreamz, es. Qwen3-TTS ~4 GB). Convive con Gemma se la VRAM basta: vedi #prepare.
+const WHO = new Set(['ollama', 'comfy', 'tts', 'none']);
+/** Solo indirizzi del PC stesso: l'agent ci manda un POST per far scaricare la voce. */
+const LOCAL_URL = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?\//;
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -21,18 +24,26 @@ class HttpError extends Error {
  * perde il permesso dopo `leaseMs` senza rinnovi; un biglietto che nessuno ricontrolla scade dopo `ticketMs`.
  */
 export class GpuArbiter extends EventEmitter {
-  owner = null;       // 'ollama' | 'comfy' | null (sconosciuto)
+  owner = null;       // 'ollama' | 'comfy' | 'tts' | null (sconosciuto)
   active = null;      // biglietto che ha la GPU
+  voice = null;       // { app, unloadUrl }: app che tiene il modello della voce in memoria fra un permesso e l'altro
   #queue = [];
   #seq = 0;
   #pumping = false;
   #unload;
   #opts;
 
-  constructor({ unload, leaseMs = 60000, ticketMs = 45000, now = Date.now, log = console.log } = {}) {
+  /**
+   * `freeVramMiB`: VRAM libera adesso (nvidia-smi), null se non si sa. `ttsNeedMiB`: quanta ne serve alla voce
+   * (Qwen3-TTS 1.7B: ~3,5 GB di pesi, ~4,5 mentre genera). `voiceExclusive`: app che usano Ollama con un contesto
+   * enorme (LocalAI a 131k = 10,4 GB, misurato): quando arrivano, la voce si scarica.
+   */
+  constructor({ unload, leaseMs = 60000, ticketMs = 45000, now = Date.now, log = console.log,
+    freeVramMiB = async () => null, ttsNeedMiB = 4608, voiceExclusive = ['localai'],
+    unloadVoice = async (url) => { const r = await fetch(url, { method: 'POST', signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error(`HTTP ${r.status}`); } } = {}) {
     super();
     this.#unload = unload;
-    this.#opts = { leaseMs, ticketMs, now, log };
+    this.#opts = { leaseMs, ticketMs, now, log, freeVramMiB, ttsNeedMiB, voiceExclusive, unloadVoice };
   }
 
   #view(t) {
@@ -41,7 +52,27 @@ export class GpuArbiter extends EventEmitter {
   }
 
   state() {
-    return { owner: this.owner, active: this.#view(this.active), queue: this.#queue.map((t) => this.#view(t)) };
+    return { owner: this.owner, voice: this.voice ? { app: this.voice.app } : null, active: this.#view(this.active), queue: this.#queue.map((t) => this.#view(t)) };
+  }
+
+  /**
+   * Il motore della voce come scheda fra i motori AI dell'app Android. Non è un programma da avviare:
+   * il modello TTS lo caricano Japonika o Dreamz quando hanno il permesso "tts" e, se hanno dato un unloadUrl,
+   * lo tengono in memoria finché l'agent non chiede di scaricarlo.
+   */
+  voiceEngine() {
+    const a = this.active?.who === 'tts' ? this.active : null;
+    const waiting = this.#queue.filter((t) => t.who === 'tts');
+    let state = 'stopped';
+    let detail = 'non in memoria: la caricano Japonika o Dreamz quando serve';
+    if (a?.phase === 'granted') { state = 'running'; detail = `in uso da ${a.app}${a.label ? ` · ${a.label}` : ''}`; }
+    else if (a) { state = 'starting'; detail = `si libera la GPU per ${a.app}`; }
+    else if (this.voice) { state = 'running'; detail = `in memoria (${this.voice.app}), pronta`; }
+    else if (waiting.length) detail = `${waiting[0].app} aspetta la GPU`;
+    return {
+      id: 'voce', name: 'Voce (TTS)', kind: 'engine', virtual: true, state, detail,
+      managed: false, pid: null, port: null, openUrl: null, requires: [], startedAt: null, exitCode: null, lastError: null,
+    };
   }
 
   /** La GPU è libera e nessuno aspetta (le app la usano per i lavori in sottofondo). */
@@ -50,12 +81,15 @@ export class GpuArbiter extends EventEmitter {
   #emit() { this.emit('state', this.state()); }
 
   /** Nuovo biglietto in coda. */
-  request({ who = 'none', app = 'sconosciuta', label = '', priority } = {}) {
-    if (!WHO.has(who)) throw new HttpError(400, `"who" deve essere ollama, comfy o none (non ${JSON.stringify(who)})`);
+  request({ who = 'none', app = 'sconosciuta', label = '', priority, unloadUrl } = {}) {
+    if (!WHO.has(who)) throw new HttpError(400, `"who" deve essere ollama, comfy, tts o none (non ${JSON.stringify(who)})`);
+    if (unloadUrl != null && (who !== 'tts' || !LOCAL_URL.test(String(unloadUrl)))) {
+      throw new HttpError(400, '"unloadUrl" vale solo con who "tts" e deve essere un indirizzo http del PC stesso (127.0.0.1 o localhost)');
+    }
     const now = this.#opts.now();
     const t = {
       id: randomBytes(9).toString('base64url'),
-      who, app: String(app).slice(0, 40), label: String(label).slice(0, 120),
+      who, app: String(app).slice(0, 40), label: String(label).slice(0, 120), unloadUrl: unloadUrl ? String(unloadUrl) : null,
       priority: parsePriority(priority), seq: ++this.#seq,
       createdAt: now, seenAt: now, grantedAt: null, expiresAt: null, phase: 'waiting', waiters: new Set(),
     };
@@ -121,6 +155,8 @@ export class GpuArbiter extends EventEmitter {
   #finish(t) {
     if (this.active !== t) return;
     this.active = null;
+    // Chi ha dato un unloadUrl tiene il modello in memoria: l'agent glielo farà scaricare quando serve la VRAM
+    if (t.who === 'tts' && t.phase === 'granted') this.voice = t.unloadUrl ? { app: t.app, unloadUrl: t.unloadUrl } : null;
     for (const w of t.waiters) w();
     this.#emit();
     this.#pump();
@@ -148,18 +184,7 @@ export class GpuArbiter extends EventEmitter {
     try {
       const t = this.#queue.shift();
       this.active = t;
-      if (t.who !== 'none' && t.who !== this.owner) {
-        t.phase = 'switching';
-        this.#emit();
-        try {
-          // Libera la VRAM dall'altro: ComfyUI se tocca a Ollama, Ollama se tocca a ComfyUI
-          if (t.who === 'comfy') await this.#unload.ollama();
-          else await this.#unload.comfy();
-        } catch (e) {
-          this.#opts.log(`[gpu] passaggio a ${t.who}: ${e.message}`);
-        }
-        this.owner = t.who;
-      }
+      await this.#prepare(t);
       if (this.active === t) {   // nel frattempo l'app potrebbe aver rinunciato
         t.phase = 'granted';
         t.grantedAt = this.#opts.now();
@@ -173,6 +198,56 @@ export class GpuArbiter extends EventEmitter {
     if (!this.active) this.#pump();
   }
 
+  /**
+   * Libera la VRAM per il biglietto `t`. ComfyUI e Ollama non stanno insieme; la voce invece convive con Gemma
+   * (16-24k di contesto: ~8 GB + ~4,5) e si scarica solo per ComfyUI, per le app in `voiceExclusive`
+   * o se a parlare è un'altra app. Se manca VRAM per la voce, si scarica Ollama come prima.
+   */
+  async #prepare(t) {
+    const steps = [];
+    const voice = this.voice;
+    const evict = voice && (t.who === 'comfy' || (t.who === 'ollama' && this.#opts.voiceExclusive.includes(t.app))
+      || (t.who === 'tts' && voice.app !== t.app));
+    if (evict) steps.push(['voce', () => this.#evictVoice()]);
+    if (t.who !== 'none' && t.who !== this.owner) {
+      if (t.who === 'comfy') steps.push(['ollama', () => this.#unload.ollama()]);
+      // Dopo Ollama o la voce ComfyUI è già vuoto: lo si svuota solo se c'era lui (o non si sa)
+      if ((t.who === 'ollama' || t.who === 'tts') && !['ollama', 'tts'].includes(this.owner)) steps.push(['comfy', () => this.#unload.comfy()]);
+    }
+    if (t.who === 'tts' && !(voice && voice.app === t.app) && this.owner !== 'comfy') {
+      steps.push(['spazio per la voce', async () => {
+        const free = await this.#opts.freeVramMiB().catch(() => null);
+        if (free == null || free < this.#opts.ttsNeedMiB) {
+          this.#opts.log(`[gpu] VRAM libera ${free ?? '?'} MiB: per la voce scarico Ollama`);
+          await this.#unload.ollama();
+        }
+      }]);
+    }
+    if (steps.length) {
+      t.phase = 'switching';
+      this.#emit();
+      for (const [what, fn] of steps) {
+        try { await fn(); } catch (e) { this.#opts.log(`[gpu] passaggio a ${t.who} (${what}): ${e.message}`); }
+      }
+    }
+    if (t.who !== 'none') this.owner = t.who;
+  }
+
+  /** Chiede all'app che tiene la voce in memoria di scaricarla. */
+  async #evictVoice() {
+    const v = this.voice;
+    if (!v) return;
+    this.voice = null;
+    this.#opts.log(`[gpu] chiedo a ${v.app} di scaricare la voce`);
+    await this.#opts.unloadVoice(v.unloadUrl);
+  }
+
+  /** L'app ha scaricato la voce da sola (dopo un po' che non la usava). */
+  voiceUnloaded(app) {
+    if (this.voice && (!app || this.voice.app === app)) { this.voice = null; this.#emit(); }
+    return { ok: true };
+  }
+
   /** Libera tutta la VRAM al proprio turno (pulsante dell'app Android). */
   async free({ priority = 'high' } = {}) {
     const id = this.request({ who: 'none', app: 'agent', label: 'Libera VRAM', priority });
@@ -181,6 +256,7 @@ export class GpuArbiter extends EventEmitter {
       const result = {};
       result.ollama = await this.#unload.ollama().catch((e) => ({ error: e.message }));
       result.comfy = await this.#unload.comfy().catch((e) => ({ error: e.message }));
+      if (this.voice) result.voice = await this.#evictVoice().then(() => true, (e) => ({ error: e.message }));
       this.owner = null;
       return result;
     } finally {

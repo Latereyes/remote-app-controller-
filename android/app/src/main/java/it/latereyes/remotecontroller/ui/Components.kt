@@ -140,6 +140,7 @@ fun AppBadge(text: String, color: Color, size: Dp = 40.dp) {
 fun appMonogram(id: String, name: String): String = when (id) {
     "japonika" -> "日"
     "comfy" -> "Cf"
+    "voce" -> "♪"
     else -> name.filter { it.isLetterOrDigit() }.take(2).ifEmpty { "?" }
 }
 

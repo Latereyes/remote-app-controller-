@@ -76,6 +76,9 @@ export function normalize(raw, env = process.env) {
     terminal: { enabled: raw.terminal?.enabled !== false, cwd: expandEnv(raw.terminal?.cwd || '%USERPROFILE%', env), shell: Array.isArray(raw.terminal?.shell) ? raw.terminal.shell.map(String) : null },
     claude: {
       enabled: raw.claude?.enabled !== false,
+      // app = l'app desktop Claude (attività pianificata appTask); code = Claude Code in un terminale
+      mode: raw.claude?.mode === 'code' ? 'code' : 'app',
+      appTask: String(raw.claude?.appTask || 'ApriClaude'),
       command: expandEnv(raw.claude?.command || 'claude', env),
       cwd: expandEnv(raw.claude?.cwd || 'C:\\AI', env),
       name: String(raw.claude?.name || 'PC di casa'),

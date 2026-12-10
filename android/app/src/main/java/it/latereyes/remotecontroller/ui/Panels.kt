@@ -217,7 +217,10 @@ fun ClaudePanel(c: ClaudeStatus, busy: Boolean, onStart: () -> Unit, onStop: () 
         if (c.running) Pill("attivo", Green) else Pill("spento", Grey)
     }) {
         Text(
-            if (c.running) "Controllo remoto acceso in ${c.cwd}. Scrivigli dall'app Claude (sessione «${c.name}»)."
+            if (c.mode == "app") {
+                if (c.running) "L'app Claude è aperta sul PC: dall'app Claude sul telefono vedi e usi il PC."
+                else "Apre l'app Claude sul desktop del PC, così dal telefono vedi e usi il PC."
+            } else if (c.running) "Controllo remoto acceso in ${c.cwd}. Scrivigli dall'app Claude (sessione «${c.name}»)."
             else "Apre Claude in una finestra sul PC con il controllo remoto acceso, nella cartella ${c.cwd}.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

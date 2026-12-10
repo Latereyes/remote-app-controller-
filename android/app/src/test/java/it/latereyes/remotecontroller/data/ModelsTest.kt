@@ -31,6 +31,11 @@ class ModelsTest {
         val j = AppStatus.listFromJson("""[{"id":"japonika","name":"Japonika","kind":"app","state":"running"},{"id":"x","kind":"engine"}]""")
         assertFalse(j[0].isEngine)
         assertTrue(j[1].isEngine)
+        assertFalse(j[1].virtual)
+        // Motore della voce: nessun programma da avviare, la riga di stato la scrive l'agent
+        val v = AppStatus.listFromJson("""[{"id":"voce","name":"Voce (TTS)","kind":"engine","virtual":true,"state":"running","detail":"in uso da japonika"}]""")[0]
+        assertTrue(v.isEngine && v.virtual && v.isRunning)
+        assertEquals("in uso da japonika", v.detail)
     }
 
     @Test

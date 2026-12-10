@@ -54,7 +54,7 @@ async function launchOther({ command, args, cwd }) {
 export const APP_PATH = /\\WindowsApps\\Claude_[^\\]+\\app\\Claude\.exe$/i;
 
 async function appPidsWindows() {
-  const ps = "Get-Process Claude -ErrorAction SilentlyContinue | ForEach-Object { '{0}|{1}' -f $_.Id, $_.Path }";
+  const ps = "Get-Process Claude -ErrorAction SilentlyContinue | ForEach-Object { '{0}|{1}' -f $_.Id, $_.Path }; exit 0";
   const { stdout } = await execFileP('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { timeout: 15000, windowsHide: true });
   return stdout.split(/\r?\n/).map((l) => l.trim().split('|')).filter(([, p]) => p && APP_PATH.test(p)).map(([id]) => Number(id)).sort((a, b) => a - b);
 }
@@ -84,7 +84,7 @@ export function createClaudeApp({ config, appPids = appPidsWindows, openApp = op
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   async function status() {
-    const pids = await appPids();
+    const pids = await appPids().catch((e) => { log(`[claude] stato dell'app non letto: ${e.message}`); return []; });
     return { running: pids.length > 0, pid: pids[0] ?? null, startedAt: null, by: null, mode: 'app', name: c.name, cwd: c.cwd, approvals: false, pending: 0 };
   }
 

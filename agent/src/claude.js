@@ -50,13 +50,72 @@ async function launchOther({ command, args, cwd }) {
   return child.pid;
 }
 
+/** Processi dell'app desktop Claude (pacchetto Store): non c'entrano i claude.exe di Claude Code. */
+export const APP_PATH = /\\WindowsApps\\Claude_[^\\]+\\app\\Claude\.exe$/i;
+
+async function appPidsWindows() {
+  const ps = "Get-Process Claude -ErrorAction SilentlyContinue | ForEach-Object { '{0}|{1}' -f $_.Id, $_.Path }; exit 0";
+  const { stdout } = await execFileP('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { timeout: 15000, windowsHide: true });
+  return stdout.split(/\r?\n/).map((l) => l.trim().split('|')).filter(([, p]) => p && APP_PATH.test(p)).map(([id]) => Number(id)).sort((a, b) => a - b);
+}
+
+/** L'app si apre con l'attività pianificata dell'utente: così parte sul desktop anche se chi chiede è in ssh. */
+async function openAppWindows({ task }) {
+  await execFileP('schtasks.exe', ['/run', '/tn', task], { timeout: 15000, windowsHide: true });
+}
+
+async function closeAppWindows(pids) {
+  if (!pids.length) return;
+  const ps = `Stop-Process -Id ${pids.join(',')} -Force -ErrorAction SilentlyContinue`;
+  await execFileP('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { timeout: 15000, windowsHide: true });
+}
+
 const alive = (pid) => {
   if (!pid) return false;
   try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
 };
 
 /**
- * «Claude sul PC»: avvia Claude Code con il controllo remoto (si usa dall'app Claude o da claude.ai/code)
+ * «Claude sul PC», modalità `app` (predefinita): apre l'app desktop Claude sul PC con l'attività pianificata
+ * `appTask` (ApriClaude), così dall'app Claude sul telefono si vede e si usa il PC. Lo stato viene dai processi.
+ */
+export function createClaudeApp({ config, appPids = appPidsWindows, openApp = openAppWindows, closeApp = closeAppWindows, log = console.log }) {
+  const c = config.claude;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  async function status() {
+    const pids = await appPids().catch((e) => { log(`[claude] stato dell'app non letto: ${e.message}`); return []; });
+    return { running: pids.length > 0, pid: pids[0] ?? null, startedAt: null, by: null, mode: 'app', name: c.name, cwd: c.cwd, approvals: false, pending: 0 };
+  }
+
+  async function start(who = 'app') {
+    const now = await status();
+    if (now.running) return { ...now, already: true };
+    try {
+      await openApp({ task: c.appTask });
+    } catch (e) {
+      throw Object.assign(new Error(`l'attività «${c.appTask}» non è partita: ${(e.stderr || e.message || '').toString().trim()}`), { status: 500 });
+    }
+    log(`[claude] app aperta da ${who} (attività ${c.appTask})`);
+    for (let i = 0; i < 20; i++) {
+      const s = await status();
+      if (s.running) return s;
+      await wait(500);
+    }
+    return status();
+  }
+
+  async function stop(who = 'app') {
+    await closeApp(await appPids());
+    log(`[claude] app chiusa da ${who}`);
+    return status();
+  }
+
+  return { status, start, stop };
+}
+
+/**
+ * «Claude sul PC», modalità `code`: avvia Claude Code con il controllo remoto (si usa dall'app Claude o da claude.ai/code)
  * e, se `approvals` è acceso, con l'hook che chiede i permessi all'app PC Remoto.
  * Lo stato (PID) sta in un file, così sopravvive a un riavvio dell'agent.
  */
@@ -71,6 +130,7 @@ export function createClaude({ config, stateDir, approvals, launch = process.pla
     const running = !!s && alive(s.pid);
     return {
       running,
+      mode: 'code',
       pid: running ? s.pid : null,
       startedAt: running ? s.startedAt : null,
       by: running ? s.by : null,

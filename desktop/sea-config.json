@@ -1,0 +1,12 @@
+{
+  "main": "pc-remoto.cjs",
+  "output": "sea-prep.blob",
+  "disableExperimentalSEAWarning": true,
+  "useCodeCache": false,
+  "assets": {
+    "index.html": "public/index.html",
+    "app.js": "public/app.js",
+    "style.css": "public/style.css",
+    "icona.svg": "public/icona.svg"
+  }
+}

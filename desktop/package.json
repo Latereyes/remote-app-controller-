@@ -1,0 +1,14 @@
+{
+  "name": "remote-app-controller-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PC Remoto per desktop: l'app di controllo del PC da usare da un altro computer",
+  "main": "pc-remoto.cjs",
+  "scripts": {
+    "start": "node pc-remoto.cjs",
+    "test": "node --test \"test/*.test.cjs\""
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

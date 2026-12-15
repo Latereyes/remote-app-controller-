@@ -8,6 +8,7 @@ Accendere e gestire da fuori casa il PC con la GPU: un telefono vecchio in casa 
 | `boot/` | countdown di 30 s all'accensione e passaggio in modalità server | ✅ prima versione |
 | `relay/` | relay Wake-on-LAN sul telefono vecchio (Termux) | ✅ prima versione |
 | `android/` | app di gestione (Kotlin + Compose) | ✅ prima versione |
+| `desktop/` | la stessa app per un altro PC Windows (`PC-Remoto.exe`, release `desktop-latest`) | ✅ prima versione |
 
 ## Agent
 

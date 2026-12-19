@@ -15,7 +15,7 @@ const grant = async (gpu, id) => (await gpu.wait(id, 1000)).status;
 
 test('un lavoro alla volta; chi cambia motore scarica l\'altro', async () => {
   const { gpu, unloads } = arbiter();
-  const a = gpu.request({ who: 'ollama', app: 'chatbz', label: 'Risposta' });
+  const a = gpu.request({ who: 'ollama', app: 'localai', label: 'Risposta' });
   assert.equal(await grant(gpu, a), 'granted');
   assert.deepEqual(unloads, ['comfy']);   // all'avvio non si sa chi c'è: si libera ComfyUI
 
@@ -31,7 +31,7 @@ test('un lavoro alla volta; chi cambia motore scarica l\'altro', async () => {
   assert.equal(gpu.owner, 'comfy');
 
   gpu.release(b);
-  const c = gpu.request({ who: 'comfy', app: 'chatbz' });
+  const c = gpu.request({ who: 'comfy', app: 'localai' });
   assert.equal(await grant(gpu, c), 'granted');
   assert.deepEqual(unloads, ['comfy', 'ollama']);   // ComfyUI è già caricato: niente scambio
   gpu.release(c);
@@ -40,9 +40,9 @@ test('un lavoro alla volta; chi cambia motore scarica l\'altro', async () => {
 
 test('la priorità alta passa davanti ai lavori in sottofondo', async () => {
   const { gpu } = arbiter();
-  const first = gpu.request({ who: 'ollama', app: 'chatbz', label: 'in corso' });
+  const first = gpu.request({ who: 'ollama', app: 'localai', label: 'in corso' });
   await grant(gpu, first);
-  const low = gpu.request({ who: 'comfy', app: 'chatbz', label: 'post social', priority: 'low' });
+  const low = gpu.request({ who: 'comfy', app: 'localai', label: 'post social', priority: 'low' });
   const high = gpu.request({ who: 'ollama', app: 'localai', label: 'chat', priority: 'high' });
   assert.deepEqual(gpu.state().queue.map((t) => t.label), ['chat', 'post social']);
   gpu.release(first);
@@ -83,7 +83,7 @@ test('rinuncia durante il passaggio: la GPU passa al successivo', async () => {
 
 test('free aspetta il proprio turno e scarica tutto', async () => {
   const { gpu, unloads } = arbiter();
-  const a = gpu.request({ who: 'ollama', app: 'chatbz' });
+  const a = gpu.request({ who: 'ollama', app: 'localai' });
   await grant(gpu, a);
   const freeing = gpu.free();
   await new Promise((r) => setTimeout(r, 10));
@@ -132,12 +132,12 @@ test('motore della voce: spento, in uso da chi ha il permesso "tts", poi di nuov
   assert.equal(gpu.voiceEngine().kind, 'engine');
   const o = gpu.request({ who: 'ollama', app: 'japonika', label: 'Tutor' });
   await grant(gpu, o);
-  const t = gpu.request({ who: 'tts', app: 'dreamz', label: 'Voce di Sara', priority: 'low' });
-  assert.match(gpu.voiceEngine().detail, /dreamz aspetta/);
+  const t = gpu.request({ who: 'tts', app: 'japonika', label: 'Voce di Sara', priority: 'low' });
+  assert.match(gpu.voiceEngine().detail, /japonika aspetta/);
   gpu.release(o);
   assert.equal(await grant(gpu, t), 'granted');
   assert.equal(gpu.voiceEngine().state, 'running');
-  assert.equal(gpu.voiceEngine().detail, 'in uso da dreamz · Voce di Sara');
+  assert.equal(gpu.voiceEngine().detail, 'in uso da japonika · Voce di Sara');
   gpu.release(t);
   assert.equal(gpu.voiceEngine().state, 'stopped');
 });
@@ -173,7 +173,7 @@ test('poca VRAM per la voce: si scarica Ollama come prima', async () => {
   const { gpu, unloads } = withVoice(3000);
   await turn(gpu, { who: 'ollama', app: 'localai' });
   unloads.length = 0;
-  await turn(gpu, { who: 'tts', app: 'dreamz', unloadUrl: J });
+  await turn(gpu, { who: 'tts', app: 'japonika', unloadUrl: J });
   assert.deepEqual(unloads, ['ollama']);
 });
 
@@ -181,20 +181,20 @@ test('la voce in memoria si scarica per ComfyUI, per LocalAI e se parla un\'altr
   const { gpu, unloads } = withVoice(8000);
   await turn(gpu, { who: 'tts', app: 'japonika', unloadUrl: J });
   unloads.length = 0;
-  await turn(gpu, { who: 'ollama', app: 'dreamz' });
-  assert.deepEqual(unloads, []);            // Dreamz (16k) sta accanto alla voce
+  await turn(gpu, { who: 'ollama', app: 'japonika' });
+  assert.deepEqual(unloads, []);            // Gemma a 16k sta accanto alla voce
   await turn(gpu, { who: 'ollama', app: 'localai' });
   assert.deepEqual(unloads, [`voce ${J}`]);   // LocalAI (131k) vuole tutta la VRAM
   assert.equal(gpu.voice, null);
 
   await turn(gpu, { who: 'tts', app: 'japonika', unloadUrl: J });
   unloads.length = 0;
-  await turn(gpu, { who: 'tts', app: 'dreamz', unloadUrl: 'http://localhost:3200/voce/scarica' });
+  await turn(gpu, { who: 'tts', app: 'altra', unloadUrl: 'http://localhost:8765/voce/scarica' });
   assert.deepEqual(unloads, [`voce ${J}`]);         // due modelli della voce no
-  assert.equal(gpu.voice.app, 'dreamz');
+  assert.equal(gpu.voice.app, 'altra');
   unloads.length = 0;
-  await turn(gpu, { who: 'comfy', app: 'chatbz' });
-  assert.deepEqual(unloads, ['voce http://localhost:3200/voce/scarica', 'ollama']);
+  await turn(gpu, { who: 'comfy', app: 'localai' });
+  assert.deepEqual(unloads, ['voce http://localhost:8765/voce/scarica', 'ollama']);
   assert.equal(gpu.voiceEngine().state, 'stopped');
 });
 

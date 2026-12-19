@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 /** Priorità delle richieste: più basso = prima. Si accettano anche i nomi. */
 export const PRIORITY = { high: 0, normal: 1, low: 2 };
 const parsePriority = (p) => (typeof p === 'number' ? Math.max(0, Math.min(2, Math.round(p))) : PRIORITY[p] ?? PRIORITY.normal);
-// 'tts': sintesi vocale (Japonika e Dreamz, es. Qwen3-TTS ~4 GB). Convive con Gemma se la VRAM basta: vedi #prepare.
+// 'tts': sintesi vocale (Japonika, es. Qwen3-TTS ~4 GB). Convive con Gemma se la VRAM basta: vedi #prepare.
 const WHO = new Set(['ollama', 'comfy', 'tts', 'none']);
 /** Solo indirizzi del PC stesso: l'agent ci manda un POST per far scaricare la voce. */
 const LOCAL_URL = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?\//;
@@ -14,7 +14,7 @@ class HttpError extends Error {
 }
 
 /**
- * Arbitro della GPU condivisa da tutte le app del PC (ChatBz, LocalAI, ...).
+ * Arbitro della GPU condivisa da tutte le app del PC (LocalAI, Japonika, ...).
  * Ollama e ComfyUI non stanno insieme nei 16 GB: un solo lavoro alla volta ha la GPU (il "permesso"),
  * e quando cambia chi la usa l'altro viene scaricato. Il passaggio è pigro, come negli arbitri delle app:
  * ComfyUI resta carico finché non serve di nuovo Ollama, e viceversa.
@@ -57,14 +57,14 @@ export class GpuArbiter extends EventEmitter {
 
   /**
    * Il motore della voce come scheda fra i motori AI dell'app Android. Non è un programma da avviare:
-   * il modello TTS lo caricano Japonika o Dreamz quando hanno il permesso "tts" e, se hanno dato un unloadUrl,
+   * il modello TTS lo carica Japonika quando ha il permesso "tts" e, se hanno dato un unloadUrl,
    * lo tengono in memoria finché l'agent non chiede di scaricarlo.
    */
   voiceEngine() {
     const a = this.active?.who === 'tts' ? this.active : null;
     const waiting = this.#queue.filter((t) => t.who === 'tts');
     let state = 'stopped';
-    let detail = 'non in memoria: la caricano Japonika o Dreamz quando serve';
+    let detail = 'non in memoria: la carica Japonika quando serve';
     if (a?.phase === 'granted') { state = 'running'; detail = `in uso da ${a.app}${a.label ? ` · ${a.label}` : ''}`; }
     else if (a) { state = 'starting'; detail = `si libera la GPU per ${a.app}`; }
     else if (this.voice) { state = 'running'; detail = `in memoria (${this.voice.app}), pronta`; }

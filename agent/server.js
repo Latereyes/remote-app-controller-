@@ -47,7 +47,7 @@ const apps = new AppManager(config.apps);
 const system = createSystem(config);
 // Modalità scelta dal countdown all'accensione (boot/mode.txt): "server", "xbox" o null
 const mode = createModeControl({ bootDir: path.join(root, '..', 'boot'), apps });
-// Arbitro della GPU per ChatBz, LocalAI e l'app Android: un lavoro alla volta, l'altro motore scaricato
+// Arbitro della GPU per LocalAI, Japonika e l'app Android: un lavoro alla volta, l'altro motore scaricato
 const gpu = new GpuArbiter({
   unload: { ollama: () => system.unloadOllama(), comfy: () => system.freeComfy() },
   // VRAM libera per decidere se la voce può stare accanto a Gemma

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Agent sul PC: avvia, ferma e controlla Ollama, ComfyUI, ChatBz e LocalAI via API con token",
+  "description": "Agent sul PC: avvia, ferma e controlla Ollama, ComfyUI, LocalAI e le altre app via API con token",
   "scripts": {
     "start": "node server.js",
     "test": "node --test \"test/*.test.js\""

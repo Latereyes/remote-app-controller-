@@ -64,7 +64,7 @@ $h = @{ Authorization = "Bearer <token>" }
 | Prova | Cosa deve succedere |
 |---|---|
 | Elenco app | `japonika` con `kind` = `app` e stato `running` se è già accesa; `ollama` e `comfy` con `engine`. |
-| App, gruppi | Nell'app: in alto «MOTORI AI» con Ollama e ComfyUI in schede blu col bordo e l'etichetta «MOTORE GPU»; sotto «APP» con ChatBz (rosa), LocalAI (verde), Japonika (arancio, sigla 日), ognuna con una striscia del suo colore. |
+| App, gruppi | Nell'app: in alto «MOTORI AI» con Ollama e ComfyUI in schede blu col bordo e l'etichetta «MOTORE GPU»; sotto «APP» con LocalAI (verde), Japonika (arancio, sigla 日), ognuna con una striscia del suo colore. |
 | Japonika, Ferma | La scheda passa a «ferma» e la 8765 non risponde più (`irm http://127.0.0.1:8765/` dà errore). |
 | Japonika, Avvia | Torna «attiva» in pochi secondi; **Apri** apre Japonika nel browser del telefono (con Tailscale acceso). **Log** mostra la riga «Japonika companion su http://127.0.0.1:8765». |
 | FPS senza gioco | Pannello gioco in modalità Xbox: «Misuro gli FPS…»; fuori dalla modalità Xbox e senza giochi: «Gli FPS si misurano appena parte un gioco». |

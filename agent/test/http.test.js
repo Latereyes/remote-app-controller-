@@ -14,9 +14,9 @@ const calls = [];
 before(async () => {
   const full = (id, state = 'stopped') => ({ id, name: id, state, managed: false, pid: null, port: 1, openUrl: null, requires: [], lastError: null });
   const apps = {
-    ids: () => ['demo', 'chatbz'],
-    list: async () => [full('demo'), full('chatbz')],
-    status: async (id) => { if (!['demo', 'chatbz'].includes(id)) throw Object.assign(new Error('app sconosciuta'), { status: 404 }); return full(id); },
+    ids: () => ['demo', 'localai'],
+    list: async () => [full('demo'), full('localai')],
+    status: async (id) => { if (!['demo', 'localai'].includes(id)) throw Object.assign(new Error('app sconosciuta'), { status: 404 }); return full(id); },
     start: async (id) => { calls.push(['start', id]); return full(id, 'running'); },
     stop: async (id) => { calls.push(['stop', id]); return { id, state: 'stopped' }; },
     logs: () => ['riga'],
@@ -53,7 +53,7 @@ test('health è pubblico, il resto vuole il token', async () => {
   assert.equal((await call('/api/apps', { auth: 'sbagliato' })).status, 401);
   const res = await call('/api/apps');
   assert.equal(res.status, 200);
-  assert.deepEqual((await res.json()).map((a) => a.id), ['demo', 'chatbz', 'voce']);
+  assert.deepEqual((await res.json()).map((a) => a.id), ['demo', 'localai', 'voce']);
 });
 
 test('rotte delle app, del sistema e dell\'alimentazione', async () => {
@@ -82,7 +82,7 @@ test('arbitro della GPU: dal PC stesso senza token', async () => {
   assert.equal((await call('/api/gpu', { auth: null })).status, 200);
   assert.equal((await call('/api/gpu', { auth: 'sbagliato' })).status, 401);
 
-  const a = await post('/api/gpu/acquire', { who: 'ollama', app: 'chatbz', label: 'Risposta' });
+  const a = await post('/api/gpu/acquire', { who: 'ollama', app: 'localai', label: 'Risposta' });
   assert.equal(a.status, 'granted');
   const b = await post('/api/gpu/acquire', { who: 'comfy', app: 'localai', label: 'Immagine', waitMs: 10 });
   assert.equal(b.status, 'waiting');
@@ -125,26 +125,26 @@ test('primo accesso: Andrea sceglie la password, poi entra con nome e password',
 test('utente normale: solo le app abilitate, senza dati tecnici', async () => {
   const admin = (await (await post('/api/auth/login', { name: 'Andrea', password: 'password-andrea' }, null)).json()).token;
   assert.equal((await post('/api/users', { name: 'Giulia', password: 'password-giulia', apps: ['nessuna'] }, admin)).status, 400);
-  const created = await (await post('/api/users', { name: 'Giulia', password: 'password-giulia', apps: ['chatbz'] }, admin)).json();
-  assert.deepEqual(created, { name: 'Giulia', role: 'user', apps: ['chatbz'] });
+  const created = await (await post('/api/users', { name: 'Giulia', password: 'password-giulia', apps: ['localai'] }, admin)).json();
+  assert.deepEqual(created, { name: 'Giulia', role: 'user', apps: ['localai'] });
   assert.equal((await post('/api/users', { name: 'giulia', password: 'password-giulia' }, admin)).status, 409);
 
   const g = (await (await post('/api/auth/login', { name: 'Giulia', password: 'password-giulia' }, null)).json()).token;
   const list = await (await call('/api/apps', { auth: g })).json();
-  assert.deepEqual(list, [{ id: 'chatbz', name: 'chatbz', state: 'stopped', openUrl: null }]);
+  assert.deepEqual(list, [{ id: 'localai', name: 'localai', state: 'stopped', openUrl: null }]);
   assert.equal((await call('/api/apps/demo', { auth: g })).status, 404);
   assert.equal((await post('/api/apps/demo/start', {}, g)).status, 404);
-  const started = await (await post('/api/apps/chatbz/start', {}, g)).json();
+  const started = await (await post('/api/apps/localai/start', {}, g)).json();
   assert.equal(started.accepted, true);
   assert.equal(started.port, undefined);
-  assert.deepEqual(calls.at(-1), ['start', 'chatbz']);
-  for (const [method, p] of [['POST', '/api/apps/chatbz/stop'], ['GET', '/api/apps/chatbz/logs'], ['GET', '/api/system'],
+  assert.deepEqual(calls.at(-1), ['start', 'localai']);
+  for (const [method, p] of [['POST', '/api/apps/localai/stop'], ['GET', '/api/apps/localai/logs'], ['GET', '/api/system'],
     ['POST', '/api/system/shutdown'], ['POST', '/api/system/display'], ['POST', '/api/mode/game'], ['GET', '/api/gpu'], ['POST', '/api/gpu/free'], ['GET', '/api/users']]) {
     assert.equal((await call(p, { method, auth: g })).status, 403, `${method} ${p}`);
   }
 
   // L'amministratore abilita un'altra app; con una password nuova la vecchia sessione non vale più
-  assert.deepEqual((await (await post('/api/users/Giulia', { apps: ['chatbz', 'demo'] }, admin)).json()).apps, ['chatbz', 'demo']);
+  assert.deepEqual((await (await post('/api/users/Giulia', { apps: ['localai', 'demo'] }, admin)).json()).apps, ['localai', 'demo']);
   assert.equal((await (await call('/api/apps', { auth: g })).json()).length, 2);
   await post('/api/users/Giulia', { password: 'nuova-password' }, admin);
   assert.equal((await call('/api/apps', { auth: g })).status, 401);

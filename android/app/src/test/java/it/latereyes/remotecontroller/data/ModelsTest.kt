@@ -11,7 +11,7 @@ class ModelsTest {
     @Test
     fun appsFromAgentJson() {
         val apps = AppStatus.listFromJson(
-            """[{"id":"chatbz","name":"ChatBz","state":"running","managed":true,"pid":10,"port":3100,
+            """[{"id":"localai","name":"LocalAI","state":"running","managed":true,"pid":10,"port":3100,
                  "openUrl":"http://{host}:3100","requires":["ollama","comfy"],"startedAt":1,"exitCode":null,"lastError":null},
                 {"id":"ollama","name":"Ollama","state":"starting","managed":false,"pid":null,"port":null,
                  "openUrl":null,"requires":[],"startedAt":null,"exitCode":null,"lastError":"non risponde"}]"""
@@ -25,7 +25,7 @@ class ModelsTest {
         assertNull(apps[1].openUrl)
         assertNull(apps[1].port)
         assertEquals("non risponde", apps[1].lastError)
-        // Agent senza «kind»: Ollama è un motore, ChatBz un'app
+        // Agent senza «kind»: Ollama è un motore, LocalAI un'app
         assertFalse(apps[0].isEngine)
         assertTrue(apps[1].isEngine)
         val j = AppStatus.listFromJson("""[{"id":"japonika","name":"Japonika","kind":"app","state":"running"},{"id":"x","kind":"engine"}]""")
@@ -95,7 +95,7 @@ class ModelsTest {
 
     @Test
     fun appsForNormalUserWithoutTechnicalData() {
-        val apps = AppStatus.listFromJson("""[{"id":"chatbz","name":"ChatBz","state":"running","openUrl":"http://{host}:3100"}]""")
+        val apps = AppStatus.listFromJson("""[{"id":"localai","name":"LocalAI","state":"running","openUrl":"http://{host}:3100"}]""")
         assertTrue(apps[0].isRunning)
         assertFalse(apps[0].managed)
         assertNull(apps[0].port)
@@ -112,15 +112,15 @@ class ModelsTest {
         assertNull(login.user.apps)
         assertEquals("http://relay:8765", login.user.relayUrl)
 
-        val user = Me.fromJson(org.json.JSONObject("""{"name":"Giulia","role":"user","apps":["chatbz"],"relay":null}"""))
+        val user = Me.fromJson(org.json.JSONObject("""{"name":"Giulia","role":"user","apps":["localai"],"relay":null}"""))
         assertFalse(user.isAdmin)
-        assertEquals(listOf("chatbz"), user.apps)
+        assertEquals(listOf("localai"), user.apps)
         assertNull(user.relayUrl)
 
-        val users = UserInfo.listFromJson("""[{"name":"Andrea","role":"admin","apps":null,"hasPassword":true},{"name":"Giulia","role":"user","apps":["chatbz"]}]""")
+        val users = UserInfo.listFromJson("""[{"name":"Andrea","role":"admin","apps":null,"hasPassword":true},{"name":"Giulia","role":"user","apps":["localai"]}]""")
         assertTrue(users[0].isAdmin)
         assertTrue(users[0].apps.isEmpty())
-        assertEquals(listOf("chatbz"), users[1].apps)
+        assertEquals(listOf("localai"), users[1].apps)
     }
 
     @Test

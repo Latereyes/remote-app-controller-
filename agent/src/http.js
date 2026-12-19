@@ -65,7 +65,7 @@ const userApp = (a) => ({ id: a.id, name: a.name, kind: a.kind, state: a.state, 
  * Le rotte segnate `user` sono aperte anche agli utenti normali, ma solo per le app che l'amministratore
  * ha abilitato; tutte le altre (log, sistema, GPU, alimentazione, utenti) sono solo per l'amministratore.
  * Le rotte dell'arbitro della GPU (`local`) sono aperte anche senza token, ma solo dal PC stesso:
- * ChatBz e LocalAI le usano senza configurazione.
+ * LocalAI e le altre app del PC le usano senza configurazione.
  * Dopo 10 tentativi sbagliati (token o password) in un minuto lo stesso indirizzo riceve 429.
  */
 export function createServer({ config, apps, system, gpu, users, getMode = () => null, requestGame = null,

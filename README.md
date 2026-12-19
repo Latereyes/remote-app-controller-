@@ -1,6 +1,6 @@
 # Remote app controller
 
-Accendere e gestire da fuori casa il PC con la GPU: un telefono vecchio in casa lo sveglia con Wake-on-LAN, il PC passa in modalità server se nessuno lo usa, e un'app Android avvia e ferma Ollama, ComfyUI, ChatBz e LocalAI. Tutto passa da una VPN privata (Tailscale), senza porte aperte sul router.
+Accendere e gestire da fuori casa il PC con la GPU: un telefono vecchio in casa lo sveglia con Wake-on-LAN, il PC passa in modalità server se nessuno lo usa, e un'app Android avvia e ferma Ollama, ComfyUI, LocalAI e Japonika. Tutto passa da una VPN privata (Tailscale), senza porte aperte sul router.
 
 | Cartella | Cosa fa | Stato |
 |---|---|---|
@@ -8,10 +8,11 @@ Accendere e gestire da fuori casa il PC con la GPU: un telefono vecchio in casa 
 | `boot/` | countdown di 30 s all'accensione e passaggio in modalità server | ✅ prima versione |
 | `relay/` | relay Wake-on-LAN sul telefono vecchio (Termux) | ✅ prima versione |
 | `android/` | app di gestione (Kotlin + Compose) | ✅ prima versione |
+| `desktop/` | la stessa app per un altro PC Windows (`PC-Remoto.exe`, release `desktop-latest`) | ✅ prima versione |
 
 ## Agent
 
-Richiede Node.js 22 (lo stesso di ChatBz), nessuna dipendenza da installare.
+Richiede Node.js 22 (lo stesso di LocalAI), nessuna dipendenza da installare.
 
 ```bat
 cd agent
@@ -24,13 +25,12 @@ Al primo avvio crea `agent/config.json` dall'esempio e stampa il **token** da in
 |---|---|---|
 | Ollama | `ollama serve` (se è già accesa dalla tray, viene solo rilevata) | — |
 | ComfyUI | `venv\Scripts\python.exe main.py` + argomenti di Stability Matrix | `C:\IA\Packages\ComfyUI` |
-| ChatBz | `start.bat` | `%USERPROFILE%\Documents\NEW CHATBZ\ChatBz2` |
 | LocalAI | `start.bat` | `%USERPROFILE%\Documents\LocalAI` |
 | Japonika | `node server.mjs` (porta 8765, dal telefono via `tailscale serve` sulla 8445) | `C:\AI\JAPONIKA\app` |
 
 `kind` divide le app in due gruppi nell'app Android: `engine` (Ollama e ComfyUI, i motori che si dividono la GPU) e `app` (il resto). Se manca, Ollama e ComfyUI sono motori e le altre app.
 
-Ogni app ha un URL `health`: se risponde, l'app è considerata accesa (anche se l'ha avviata qualcun altro). `requires` avvia prima le dipendenze (ChatBz e LocalAI accendono Ollama e ComfyUI). `stop.url` è la chiusura gentile; se manca o non basta, l'agent chiude il processo con tutti i figli.
+Ogni app ha un URL `health`: se risponde, l'app è considerata accesa (anche se l'ha avviata qualcun altro). `requires` avvia prima le dipendenze (LocalAI accende Ollama e ComfyUI). `stop.url` è la chiusura gentile; se manca o non basta, l'agent chiude il processo con tutti i figli.
 
 ### Utenti e accesso
 
@@ -53,7 +53,7 @@ Le rotte vogliono `Authorization: Bearer <token>`: il token di sessione dato da 
 | `POST /api/auth/login` | `{ name, password }` → `{ token, user }` (senza token) |
 | `POST /api/auth/logout` 👤 | chiude la sessione |
 | `GET /api/me` 👤 | `{ name, role, apps, relay }` |
-| `GET /api/users` · `POST /api/users` | elenco; nuovo utente `{ name, password, apps: ["chatbz", ...] }` |
+| `GET /api/users` · `POST /api/users` | elenco; nuovo utente `{ name, password, apps: ["localai", ...] }` |
 | `POST /api/users/:nome` · `DELETE` | cambia `apps` e/o `password`; elimina |
 | `GET /api/apps` 👤 | stato di tutte le app: `stopped`, `starting`, `running`, `stopping`; per l'amministratore in fondo c'è anche il motore della voce (`id: "voce"`, `virtual: true`, `detail`: chi la usa), che non si avvia né si ferma |
 | `GET /api/apps/:id` 👤 | stato di un'app |
@@ -83,9 +83,9 @@ Nota: `sleep` usa `SetSuspendState`, che iberna se l'ibernazione è attiva (`pow
 
 ### Arbitro della GPU
 
-Ollama e ComfyUI non stanno insieme nei 16 GB della scheda, e ChatBz e LocalAI li usano entrambi. L'agent fa da arbitro unico: ogni lavoro delle due app chiede il permesso, ne lavora **uno alla volta**, e quando tocca all'altro motore l'agent scarica i modelli di Ollama o svuota ComfyUI (solo quando serve: due immagini di fila non ricaricano niente). Chi aspetta sa solo il suo posto in coda, non quale app sta usando la GPU né per cosa: ChatBz e LocalAI mostrano "GPU occupata, attendere...". In coda passa prima la priorità (`high` la chat, `normal` le generazioni, `low` i lavori in sottofondo come il social di ChatBz), poi l'ordine di arrivo. Un lavoro già partito non viene interrotto.
+Ollama e ComfyUI non stanno insieme nei 16 GB della scheda, e LocalAI li usa entrambi. L'agent fa da arbitro unico: ogni lavoro delle app chiede il permesso, ne lavora **uno alla volta**, e quando tocca all'altro motore l'agent scarica i modelli di Ollama o svuota ComfyUI (solo quando serve: due immagini di fila non ricaricano niente). Chi aspetta sa solo il suo posto in coda, non quale app sta usando la GPU né per cosa: LocalAI mostra "GPU occupata, attendere...". In coda passa prima la priorità (`high` la chat, `normal` le generazioni, `low` i lavori in sottofondo), poi l'ordine di arrivo. Un lavoro già partito non viene interrotto.
 
-Le rotte `/api/gpu*` funzionano anche **senza token, ma solo dal PC stesso** (127.0.0.1): ChatBz e LocalAI non vanno configurati. Un'app che si blocca perde il permesso dopo 60 s senza rinnovi; se l'agent è spento, le app tornano al loro arbitro interno. `/api/system` include lo stato dell'arbitro in `arbiter`.
+Le rotte `/api/gpu*` funzionano anche **senza token, ma solo dal PC stesso** (127.0.0.1): LocalAI e le altre app non vanno configurati. Un'app che si blocca perde il permesso dopo 60 s senza rinnovi; se l'agent è spento, le app tornano al loro arbitro interno. `/api/system` include lo stato dell'arbitro in `arbiter`.
 
 ### Test
 
@@ -104,7 +104,7 @@ Si entra con nome e password (vedi *Utenti e accesso*). Gli utenti normali vedon
 Cosa fa (per l'amministratore):
 - mostra se il PC è acceso, spento o in accensione, e lo accende tramite il relay del telefono di casa (`POST /wake`);
 - **Accendi per giocare (Steam Deck)**: accende il PC come sopra, e appena l'agent risponde gli chiede di restare in modalità Xbox (`POST /api/mode/game`), così Ollama e ComfyUI non partono e si gioca da Moonlight. Se il PC è già acceso in modalità server, **Passa a modalità gioco** chiude le app del countdown (`serverApps`) e torna in modalità Xbox;
-- elenca in due gruppi i **motori AI** (Ollama e ComfyUI, schede blu) e le **app** (ChatBz, LocalAI, Japonika, ognuna col suo colore) con il loro stato, le avvia e le ferma, mostra i log e le apre nel browser;
+- elenca in due gruppi i **motori AI** (Ollama e ComfyUI, schede blu) e le **app** (LocalAI, Japonika, ognuna col suo colore) con il loro stato, le avvia e le ferma, mostra i log e le apre nel browser;
 - nel pannello **Modalità gioco** mostra gli **FPS** del gioco (media, 1% low, tempo per frame) misurati con PresentMon: va installato una volta con `boot\installa-presentmon.ps1` (vedi `docs/prova-fps-app-japonika.md`);
 - mostra VRAM, carico e temperatura della GPU e i modelli Ollama in memoria, con il pulsante "Libera VRAM";
 - spegne, riavvia o sospende il PC (con conferma).

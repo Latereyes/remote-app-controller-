@@ -1,0 +1,80 @@
+name: desktop
+
+on:
+  push:
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+
+  # PC-Remoto.exe: Node con dentro pc-remoto.cjs e la pagina (Single Executable Application), niente da installare
+  exe:
+    needs: test
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --experimental-sea-config sea-config.json
+      - run: node -e "require('fs').copyFileSync(process.execPath, 'PC-Remoto.exe')"
+      # La firma di node.exe non vale più dopo l'iniezione: si toglie (signtool è nel Windows SDK del runner)
+      - name: Togli la firma di node.exe
+        run: |
+          $st = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe | Where-Object { $_.FullName -match 'x64' } | Select-Object -First 1
+          if ($st) { & $st.FullName remove /s PC-Remoto.exe } else { Write-Host 'signtool non trovato: resta la firma vecchia (solo un avviso)' }
+      - run: npx --yes postject@1.0.0-alpha.6 PC-Remoto.exe NODE_SEA_BLOB sea-prep.blob --sentinel-fuse NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2
+      # Prova: l'exe parte, risponde alla pagina e serve l'interfaccia dagli asset interni
+      - name: Prova dell'exe
+        run: |
+          $env:PC_REMOTO_DIR = "$env:RUNNER_TEMP\pc-remoto"
+          $p = Start-Process -FilePath .\PC-Remoto.exe -ArgumentList '--senza-finestra','--porta=7181' -PassThru
+          Start-Sleep -Seconds 3
+          $ping = Invoke-RestMethod -Uri http://127.0.0.1:7181/local/ping -Headers @{ 'x-pc-remoto' = '1' }
+          $page = Invoke-WebRequest -Uri http://127.0.0.1:7181/ -UseBasicParsing
+          Stop-Process -Id $p.Id
+          if ($ping.app -ne 'pc-remoto' -or $page.Content -notmatch 'PC Remoto') { throw 'exe non funzionante' }
+          Write-Host "ok: $($ping.app) $($ping.version)"
+      - run: Compress-Archive -Path PC-Remoto.exe -DestinationPath PC-Remoto-desktop.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PC-Remoto-desktop
+          path: desktop/PC-Remoto.exe
+      # Sempre aggiornato in una release fissa, come l'APK in "android-latest"
+      - name: Pubblica nella release "desktop-latest"
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-latest
+          name: PC Remoto per desktop (ultima build)
+          prerelease: true
+          target_commitish: ${{ github.sha }}
+          body: |
+            PC Remoto per Windows, compilato dal commit ${{ github.sha }} (build ${{ github.run_number }}).
+            Scarica PC-Remoto-desktop.zip, estrai PC-Remoto.exe dove vuoi e aprilo con un doppio clic.
+            Al primo avvio Windows può dire «PC protetto da Windows»: «Ulteriori informazioni» → «Esegui comunque».
+          files: desktop/PC-Remoto-desktop.zip

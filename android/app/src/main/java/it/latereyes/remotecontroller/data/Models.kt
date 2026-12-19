@@ -14,9 +14,9 @@ data class AppStatus(
     val openUrl: String?,
     val requires: List<String>,
     val lastError: String?,
-    /** «engine» per i motori AI (Ollama, ComfyUI), «app» per il resto (ChatBz, LocalAI, Japonika...). */
+    /** «engine» per i motori AI (Ollama, ComfyUI), «app» per il resto (LocalAI, Japonika...). */
     val kind: String = "app",
-    /** Motore senza programma da avviare (la voce: il modello lo caricano Japonika o Dreamz). Niente Avvia/Ferma. */
+    /** Motore senza programma da avviare (la voce: il modello lo carica Japonika). Niente Avvia/Ferma. */
     val virtual: Boolean = false,
     /** Riga di stato scritta dall'agent (per la voce: chi la sta usando). */
     val detail: String? = null,

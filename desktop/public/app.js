@@ -6,7 +6,7 @@ const main = $('#main');
 const nav = $('#nav');
 
 const COLORS = { green: '#34C38F', amber: '#F2B33D', grey: '#8A8F98', red: '#EF5350', game: '#8B7CF6', claude: '#D97757', screen: '#4FB3E8', engine: '#5B8DEF' };
-const APP_COLORS = { chatbz: '#EC6FA9', dreamz: '#B388FF', localai: '#9ACD4C', japonika: '#F2734B' };
+const APP_COLORS = { localai: '#9ACD4C', japonika: '#F2734B' };
 const SPARE = ['#4DB6AC', '#FFB74D', '#7986CB', '#BA68C8'];
 
 const state = {

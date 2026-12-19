@@ -53,7 +53,7 @@ export function normalize(raw, env = process.env) {
       stop: a.stop || null,
       autostart: !!a.autostart,
       startTimeoutSec: Number(a.startTimeoutSec || 120),
-      // Gruppo nell'app: «engine» (Ollama, ComfyUI: i motori che usano la GPU) o «app» (ChatBz, LocalAI, Japonika…)
+      // Gruppo nell'app: «engine» (Ollama, ComfyUI: i motori che usano la GPU) o «app» (LocalAI, Japonika…)
       kind: a.kind === 'engine' || a.kind === 'app' ? a.kind : (ENGINES.has(a.id) ? 'engine' : 'app'),
     };
   });

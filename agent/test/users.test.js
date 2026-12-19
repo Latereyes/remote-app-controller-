@@ -23,7 +23,7 @@ test('Andrea amministratore senza password al primo avvio; utenti e sessioni sop
   assert.equal(await store.login('Andrea', ''), null);   // senza password non si entra
 
   const { token } = await store.setup('password-andrea');
-  await store.create({ name: 'Giulia', password: 'password-giulia', apps: ['chatbz'] });
+  await store.create({ name: 'Giulia', password: 'password-giulia', apps: ['localai'] });
   const giulia = await store.login('GIULIA', 'password-giulia');
 
   const text = fs.readFileSync(file, 'utf8');
@@ -34,7 +34,7 @@ test('Andrea amministratore senza password al primo avvio; utenti e sessioni sop
   const again = new UserStore(file);
   assert.equal(again.needsSetup(), false);
   assert.equal(again.verify(token).name, 'Andrea');
-  assert.deepEqual(again.verify(giulia.token), { name: 'Giulia', role: 'user', apps: ['chatbz'] });
+  assert.deepEqual(again.verify(giulia.token), { name: 'Giulia', role: 'user', apps: ['localai'] });
   assert.equal(again.verify('inventato'), null);
 });
 

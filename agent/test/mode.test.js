@@ -10,7 +10,7 @@ const setup = (mode, boot) => {
   if (mode) fs.writeFileSync(path.join(dir, 'mode.txt'), mode);
   if (boot) fs.writeFileSync(path.join(dir, 'boot.json'), JSON.stringify(boot));
   const stops = [];
-  const apps = { ids: () => ['ollama', 'comfy', 'chatbz'], stop: async (id) => { stops.push(id); } };
+  const apps = { ids: () => ['ollama', 'comfy', 'localai'], stop: async (id) => { stops.push(id); } };
   return { dir, stops, mode: createModeControl({ bootDir: dir, apps, log: () => {} }) };
 };
 

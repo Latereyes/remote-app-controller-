@@ -1,6 +1,6 @@
 # PC Remoto per desktop
 
-La stessa app del telefono, da usare da un altro computer: accendi il PC di casa, vedi se è acceso, avvii e fermi Ollama, ComfyUI, ChatBz, LocalAI, Japonika e le altre app, guardi GPU, FPS e monitor, rispondi ai permessi di Claude, apri il terminale e gestisci gli utenti.
+La stessa app del telefono, da usare da un altro computer: accendi il PC di casa, vedi se è acceso, avvii e fermi Ollama, ComfyUI, LocalAI, Japonika e le altre app, guardi GPU, FPS e monitor, rispondi ai permessi di Claude, apri il terminale e gestisci gli utenti.
 
 Si apre in una finestra propria (Edge in modalità app, già presente su ogni Windows). Parla con l'agent del PC e con il relay del telefono di casa esattamente come l'app Android, quindi **sul PC di casa non cambia niente**.
 

@@ -35,11 +35,16 @@ test('normalize risolve i comandi relativi nella cartella dell\'app', () => {
 test('config.example.json è valido', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(root, 'config.example.json'), 'utf8'));
   const cfg = normalize({ ...raw, token }, { USERPROFILE: 'C:\\Users\\andrea' });
-  assert.deepEqual(cfg.apps.map((a) => a.id), ['ollama', 'comfy', 'localai', 'japonika']);
+  assert.deepEqual(cfg.apps.map((a) => a.id), ['ollama', 'comfy', 'localai', 'japonika', 'moviez']);
   assert.deepEqual(cfg.apps.find((a) => a.id === 'localai').requires, ['ollama', 'comfy']);
   // Motori e app separati nell'app; Japonika non dipende da Ollama (il tutor è facoltativo)
-  assert.deepEqual(cfg.apps.map((a) => a.kind), ['engine', 'engine', 'app', 'app']);
+  assert.deepEqual(cfg.apps.map((a) => a.kind), ['engine', 'engine', 'app', 'app', 'app']);
   assert.deepEqual(cfg.apps.find((a) => a.id === 'japonika').requires, []);
+  // MOVIEZ Studio: il regista usa Ollama, keyframe e clip passano da ComfyUI
+  const moviez = cfg.apps.find((a) => a.id === 'moviez');
+  assert.deepEqual(moviez.requires, ['ollama', 'comfy']);
+  assert.equal(moviez.cwd, 'C:\\Users\\andrea\\Documents\\MOVIEZ');
+  assert.deepEqual(moviez.args, ['-m', 'studio.server']);
   assert.equal(cfg.fps.enabled, true);
   // Senza "kind" in config.json: Ollama e ComfyUI sono motori, il resto app
   const old = normalize({ token, apps: [{ id: 'ollama', command: 'x', health: 'h' }, { id: 'altro', command: 'x', health: 'h' }] });

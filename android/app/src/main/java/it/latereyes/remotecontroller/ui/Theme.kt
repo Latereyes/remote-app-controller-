@@ -29,6 +29,7 @@ val EngineAccent = Color(0xFF5B8DEF)
 val AppColors = mapOf(
     "localai" to Color(0xFF9ACD4C),
     "japonika" to Color(0xFFF2734B),
+    "moviez" to Color(0xFFEC6FA9),
 )
 private val SpareColors = listOf(Color(0xFF4DB6AC), Color(0xFFFFB74D), Color(0xFF7986CB), Color(0xFFBA68C8))
 fun appColor(id: String, engine: Boolean): Color =

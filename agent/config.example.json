@@ -67,6 +67,25 @@
       "port": 8765,
       "openUrl": "https://NOME-PC.TAILNET.ts.net:8445/",
       "startTimeoutSec": 30
+    },
+    {
+      "id": "moviez",
+      "name": "MOVIEZ Studio",
+      "kind": "app",
+      "command": "C:\\IA\\Packages\\ComfyUI\\venv\\Scripts\\python.exe",
+      "args": [
+        "-m",
+        "studio.server"
+      ],
+      "cwd": "%USERPROFILE%\\Documents\\MOVIEZ",
+      "health": "http://127.0.0.1:8890/",
+      "port": 8890,
+      "openUrl": "http://{host}:8890",
+      "requires": [
+        "ollama",
+        "comfy"
+      ],
+      "startTimeoutSec": 30
     }
   ],
   "power": {

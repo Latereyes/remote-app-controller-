@@ -1,6 +1,6 @@
 # Remote app controller
 
-Accendere e gestire da fuori casa il PC con la GPU: un telefono vecchio in casa lo sveglia con Wake-on-LAN, il PC passa in modalità server se nessuno lo usa, e un'app Android avvia e ferma Ollama, ComfyUI, LocalAI e Japonika. Tutto passa da una VPN privata (Tailscale), senza porte aperte sul router.
+Accendere e gestire da fuori casa il PC con la GPU: un telefono vecchio in casa lo sveglia con Wake-on-LAN, il PC passa in modalità server se nessuno lo usa, e un'app Android avvia e ferma Ollama, ComfyUI, LocalAI, Japonika e MOVIEZ Studio. Tutto passa da una VPN privata (Tailscale), senza porte aperte sul router.
 
 | Cartella | Cosa fa | Stato |
 |---|---|---|
@@ -27,10 +27,11 @@ Al primo avvio crea `agent/config.json` dall'esempio e stampa il **token** da in
 | ComfyUI | `venv\Scripts\python.exe main.py` + argomenti di Stability Matrix | `C:\IA\Packages\ComfyUI` |
 | LocalAI | `start.bat` | `%USERPROFILE%\Documents\LocalAI` |
 | Japonika | `node server.mjs` (porta 8765, dal telefono via `tailscale serve` sulla 8445) | `C:\AI\JAPONIKA\app` |
+| MOVIEZ Studio | `python -m studio.server` col Python del venv di ComfyUI (solo libreria standard; porta 8890, ascolta su 127.0.0.1 e sull'IP Tailscale del PC) | `%USERPROFILE%\Documents\MOVIEZ` |
 
 `kind` divide le app in due gruppi nell'app Android: `engine` (Ollama e ComfyUI, i motori che si dividono la GPU) e `app` (il resto). Se manca, Ollama e ComfyUI sono motori e le altre app.
 
-Ogni app ha un URL `health`: se risponde, l'app è considerata accesa (anche se l'ha avviata qualcun altro). `requires` avvia prima le dipendenze (LocalAI accende Ollama e ComfyUI). `stop.url` è la chiusura gentile; se manca o non basta, l'agent chiude il processo con tutti i figli.
+Ogni app ha un URL `health`: se risponde, l'app è considerata accesa (anche se l'ha avviata qualcun altro). `requires` avvia prima le dipendenze (LocalAI e MOVIEZ Studio accendono Ollama e ComfyUI). `stop.url` è la chiusura gentile; se manca o non basta, l'agent chiude il processo con tutti i figli.
 
 ### Utenti e accesso
 
@@ -104,7 +105,7 @@ Si entra con nome e password (vedi *Utenti e accesso*). Gli utenti normali vedon
 Cosa fa (per l'amministratore):
 - mostra se il PC è acceso, spento o in accensione, e lo accende tramite il relay del telefono di casa (`POST /wake`);
 - **Accendi per giocare (Steam Deck)**: accende il PC come sopra, e appena l'agent risponde gli chiede di restare in modalità Xbox (`POST /api/mode/game`), così Ollama e ComfyUI non partono e si gioca da Moonlight. Se il PC è già acceso in modalità server, **Passa a modalità gioco** chiude le app del countdown (`serverApps`) e torna in modalità Xbox;
-- elenca in due gruppi i **motori AI** (Ollama e ComfyUI, schede blu) e le **app** (LocalAI, Japonika, ognuna col suo colore) con il loro stato, le avvia e le ferma, mostra i log e le apre nel browser;
+- elenca in due gruppi i **motori AI** (Ollama e ComfyUI, schede blu) e le **app** (LocalAI, Japonika, MOVIEZ Studio, ognuna col suo colore) con il loro stato, le avvia e le ferma, mostra i log e le apre nel browser;
 - nel pannello **Modalità gioco** mostra gli **FPS** del gioco (media, 1% low, tempo per frame) misurati con PresentMon: va installato una volta con `boot\installa-presentmon.ps1` (vedi `docs/prova-fps-app-japonika.md`);
 - mostra VRAM, carico e temperatura della GPU e i modelli Ollama in memoria, con il pulsante "Libera VRAM";
 - spegne, riavvia o sospende il PC (con conferma).

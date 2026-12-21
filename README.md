@@ -1,6 +1,6 @@
 # Remote app controller
 
-Accendere e gestire da fuori casa il PC con la GPU: un telefono vecchio in casa lo sveglia con Wake-on-LAN, il PC passa in modalità server se nessuno lo usa, e un'app Android avvia e ferma Ollama, ComfyUI, ChatBz e LocalAI. Tutto passa da una VPN privata (Tailscale), senza porte aperte sul router.
+Accendere e gestire da fuori casa il PC con la GPU: un telefono vecchio in casa lo sveglia con Wake-on-LAN, il PC passa in modalità server se nessuno lo usa, e un'app Android avvia e ferma Ollama, ComfyUI, ChatBz, LocalAI e MOVIEZ. Tutto passa da una VPN privata (Tailscale), senza porte aperte sul router.
 
 | Cartella | Cosa fa | Stato |
 |---|---|---|
@@ -26,6 +26,9 @@ Al primo avvio crea `agent/config.json` dall'esempio e stampa il **token** da in
 | ComfyUI | `venv\Scripts\python.exe main.py` + argomenti di Stability Matrix | `C:\IA\Packages\ComfyUI` |
 | ChatBz | `start.bat` | `%USERPROFILE%\Documents\NEW CHATBZ\ChatBz2` |
 | LocalAI | `start.bat` | `%USERPROFILE%\Documents\LocalAI` |
+| MOVIEZ | `start.bat` (porta 3200, da verificare) | `%USERPROFILE%\Documents\MOVIEZ` |
+
+Le app nuove (come MOVIEZ) vanno copiate anche nel `config.json` già esistente sul PC: l'esempio viene letto solo al primo avvio. Dopo aver riavviato l'agent l'app compare da sola nell'app Android, senza aggiornarla.
 
 Ogni app ha un URL `health`: se risponde, l'app è considerata accesa (anche se l'ha avviata qualcun altro). `requires` avvia prima le dipendenze (ChatBz e LocalAI accendono Ollama e ComfyUI). `stop.url` è la chiusura gentile; se manca o non basta, l'agent chiude il processo con tutti i figli.
 

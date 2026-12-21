@@ -66,6 +66,15 @@
         "ollama",
         "comfy"
       ]
+    },
+    {
+      "id": "moviez",
+      "name": "MOVIEZ",
+      "command": "start.bat",
+      "cwd": "%USERPROFILE%\\Documents\\MOVIEZ",
+      "health": "http://127.0.0.1:3200/",
+      "port": 3200,
+      "openUrl": "http://{host}:3200"
     }
   ],
   "power": {

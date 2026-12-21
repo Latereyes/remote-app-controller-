@@ -35,6 +35,6 @@ test('normalize risolve i comandi relativi nella cartella dell\'app', () => {
 test('config.example.json è valido', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(root, 'config.example.json'), 'utf8'));
   const cfg = normalize({ ...raw, token }, { USERPROFILE: 'C:\\Users\\andrea' });
-  assert.deepEqual(cfg.apps.map((a) => a.id), ['ollama', 'comfy', 'chatbz', 'localai']);
+  assert.deepEqual(cfg.apps.map((a) => a.id), ['ollama', 'comfy', 'chatbz', 'localai', 'moviez']);
   assert.deepEqual(cfg.apps.find((a) => a.id === 'chatbz').requires, ['ollama', 'comfy']);
 });

@@ -34,7 +34,7 @@
         "--enable-cors-header",
         "--enable-manager"
       ],
-      "cwd": "C:\\IA\\Packages\\ComfyUI",
+      "cwd": "C:\\AI\\StabilityMatrix\\Packages\\ComfyUI",
       "health": "http://127.0.0.1:8188/system_stats",
       "port": 8188,
       "startTimeoutSec": 180,
@@ -44,7 +44,7 @@
       "id": "localai",
       "name": "LocalAI",
       "command": "start.bat",
-      "cwd": "%USERPROFILE%\\Documents\\LocalAI",
+      "cwd": "C:\\AI\\LocalAI",
       "health": "http://127.0.0.1:3000/",
       "port": 3000,
       "openUrl": "http://{host}:3000",
@@ -72,12 +72,12 @@
       "id": "moviez",
       "name": "MOVIEZ Studio",
       "kind": "app",
-      "command": "C:\\IA\\Packages\\ComfyUI\\venv\\Scripts\\python.exe",
+      "command": "C:\\AI\\StabilityMatrix\\Packages\\ComfyUI\\venv\\Scripts\\python.exe",
       "args": [
         "-m",
         "studio.server"
       ],
-      "cwd": "%USERPROFILE%\\Documents\\MOVIEZ",
+      "cwd": "C:\\AI\\MOVIEZ",
       "health": "http://127.0.0.1:8890/",
       "port": 8890,
       "openUrl": "http://{host}:8890",

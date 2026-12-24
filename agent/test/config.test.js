@@ -43,7 +43,7 @@ test('config.example.json è valido', () => {
   // MOVIEZ Studio: il regista usa Ollama, keyframe e clip passano da ComfyUI
   const moviez = cfg.apps.find((a) => a.id === 'moviez');
   assert.deepEqual(moviez.requires, ['ollama', 'comfy']);
-  assert.equal(moviez.cwd, 'C:\\Users\\andrea\\Documents\\MOVIEZ');
+  assert.equal(moviez.cwd, 'C:\\AI\\MOVIEZ');
   assert.deepEqual(moviez.args, ['-m', 'studio.server']);
   assert.equal(cfg.fps.enabled, true);
   // Senza "kind" in config.json: Ollama e ComfyUI sono motori, il resto app

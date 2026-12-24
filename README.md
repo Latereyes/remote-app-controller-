@@ -24,10 +24,10 @@ Al primo avvio crea `agent/config.json` dall'esempio e stampa il **token** da in
 | App | Comando | Cartella (da verificare) |
 |---|---|---|
 | Ollama | `ollama serve` (se è già accesa dalla tray, viene solo rilevata) | — |
-| ComfyUI | `venv\Scripts\python.exe main.py` + argomenti di Stability Matrix | `C:\IA\Packages\ComfyUI` |
-| LocalAI | `start.bat` | `%USERPROFILE%\Documents\LocalAI` |
+| ComfyUI | `venv\Scripts\python.exe main.py` + argomenti di Stability Matrix | `C:\AI\StabilityMatrix\Packages\ComfyUI` |
+| LocalAI | `start.bat` | `C:\AI\LocalAI` |
 | Japonika | `node server.mjs` (porta 8765, dal telefono via `tailscale serve` sulla 8445) | `C:\AI\JAPONIKA\app` |
-| MOVIEZ Studio | `python -m studio.server` col Python del venv di ComfyUI (solo libreria standard; porta 8890, ascolta su 127.0.0.1 e sull'IP Tailscale del PC) | `%USERPROFILE%\Documents\MOVIEZ` |
+| MOVIEZ Studio | `python -m studio.server` col Python del venv di ComfyUI (solo libreria standard; porta 8890, ascolta su 127.0.0.1 e sull'IP Tailscale del PC) | `C:\AI\MOVIEZ` |
 
 `kind` divide le app in due gruppi nell'app Android: `engine` (Ollama e ComfyUI, i motori che si dividono la GPU) e `app` (il resto). Se manca, Ollama e ComfyUI sono motori e le altre app.
 

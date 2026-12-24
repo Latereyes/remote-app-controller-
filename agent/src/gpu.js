@@ -37,13 +37,17 @@ export class GpuArbiter extends EventEmitter {
    * `freeVramMiB`: VRAM libera adesso (nvidia-smi), null se non si sa. `ttsNeedMiB`: quanta ne serve alla voce
    * (Qwen3-TTS 1.7B: ~3,5 GB di pesi, ~4,5 mentre genera). `voiceExclusive`: app che usano Ollama con un contesto
    * enorme (LocalAI a 131k = 10,4 GB, misurato): quando arrivano, la voce si scarica.
+   * `ollamaVramMiB`: VRAM occupata dai modelli di Ollama (somma di size_vram di /api/ps), null se non si sa.
+   * Se si sa, decide lei: Ollama resta solo se i suoi modelli + `ttsReserveMiB` stanno in `vramUsableMiB`
+   * (Gemma 12B a 24k, 7,5 GB, resta; Gemma 26B o Qwen 27B, ~14 GB, si scaricano). Altrimenti si guarda `freeVramMiB`.
    */
   constructor({ unload, leaseMs = 60000, ticketMs = 45000, now = Date.now, log = console.log,
     freeVramMiB = async () => null, ttsNeedMiB = 4608, voiceExclusive = ['localai'],
+    ollamaVramMiB = async () => null, ttsReserveMiB = 5120, vramUsableMiB = 15974,
     unloadVoice = async (url) => { const r = await fetch(url, { method: 'POST', signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error(`HTTP ${r.status}`); } } = {}) {
     super();
     this.#unload = unload;
-    this.#opts = { leaseMs, ticketMs, now, log, freeVramMiB, ttsNeedMiB, voiceExclusive, unloadVoice };
+    this.#opts = { leaseMs, ticketMs, now, log, freeVramMiB, ttsNeedMiB, voiceExclusive, unloadVoice, ollamaVramMiB, ttsReserveMiB, vramUsableMiB };
   }
 
   #view(t) {
@@ -216,6 +220,15 @@ export class GpuArbiter extends EventEmitter {
     }
     if (t.who === 'tts' && !(voice && voice.app === t.app) && this.owner !== 'comfy') {
       steps.push(['spazio per la voce', async () => {
+        const o = await this.#opts.ollamaVramMiB().catch(() => null);
+        if (o != null) {
+          // Conta solo Ollama: la voce di un'altra app e ComfyUI si liberano comunque (passi qui sopra)
+          if (o + this.#opts.ttsReserveMiB > this.#opts.vramUsableMiB) {
+            this.#opts.log(`[gpu] Ollama occupa ${o} MiB, con la voce non ci sta: lo scarico`);
+            await this.#unload.ollama();
+          }
+          return;
+        }
         const free = await this.#opts.freeVramMiB().catch(() => null);
         if (free == null || free < this.#opts.ttsNeedMiB) {
           this.#opts.log(`[gpu] VRAM libera ${free ?? '?'} MiB: per la voce scarico Ollama`);

@@ -86,6 +86,27 @@
         "comfy"
       ],
       "startTimeoutSec": 30
+    },
+    {
+      "id": "immagini",
+      "name": "Immagini locali",
+      "kind": "app",
+      "command": "C:\\AI\\StabilityMatrix\\Packages\\ComfyUI\\venv\\Scripts\\python.exe",
+      "args": [
+        "app.py"
+      ],
+      "cwd": "C:\\AI\\IMMAGINI LOCALI",
+      "env": {
+        "PYTHONUNBUFFERED": "1"
+      },
+      "health": "http://127.0.0.1:8891/",
+      "port": 8891,
+      "openUrl": "http://{host}:8891",
+      "requires": [
+        "ollama",
+        "comfy"
+      ],
+      "startTimeoutSec": 30
     }
   ],
   "power": {

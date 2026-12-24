@@ -30,6 +30,7 @@ val AppColors = mapOf(
     "localai" to Color(0xFF9ACD4C),
     "japonika" to Color(0xFFF2734B),
     "moviez" to Color(0xFFEC6FA9),
+    "immagini" to Color(0xFF3EC1B0),
 )
 private val SpareColors = listOf(Color(0xFF4DB6AC), Color(0xFFFFB74D), Color(0xFF7986CB), Color(0xFFBA68C8))
 fun appColor(id: String, engine: Boolean): Color =
